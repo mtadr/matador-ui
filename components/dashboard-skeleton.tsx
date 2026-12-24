@@ -3,6 +3,7 @@
 import React from 'react';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useMotivationQuote } from '@/lib/motivationQuotes';
 
 // Tints follow the real KPI card accent order (Current Balance → Avg P&L) so
 // the skeleton dissolves into the loaded dashboard without a color jump.
@@ -39,8 +40,10 @@ interface DashboardSkeletonProps {
  * animation delays) so the page reads as actively working, not stalled.
  */
 export function DashboardSkeleton({ statusText = 'Loading account data…' }: DashboardSkeletonProps) {
-  // role="status" + aria-live announce the status line once; the blocks
-  // are decoration and stay out of the accessibility tree.
+  const quote = useMotivationQuote();
+
+  // role="status" + aria-live announce the status line once; the blocks and
+  // the quote are decoration and stay out of the accessibility tree.
   return (
     <div
       role="status"
@@ -64,10 +67,12 @@ export function DashboardSkeleton({ statusText = 'Loading account data…' }: Da
         </div>
       </div>
 
-      {/* Status line: spinner + what we're waiting on. */}
+      {/* Status line: spinner + what we're waiting on, plus a motivational
+        quote carried over from the old full-screen LoadingQuote page. */}
       <div className="flex items-center gap-2 text-[12.5px] text-muted-foreground">
         <div className="w-3.5 h-3.5 border-2 border-primary/30 border-t-primary rounded-full animate-spin shrink-0" aria-hidden="true" />
         <span>{statusText}</span>
+        <span className="hidden sm:inline text-[#5c666f] truncate" aria-hidden="true">· {quote}</span>
       </div>
 
       {/* KPI cards */}

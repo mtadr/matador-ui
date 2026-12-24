@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { answer } from '@/lib/kit/api';
 import { Book, capitalOf, exitPrice, profitOf } from '@/lib/kit/book';
 import { DAY, addDays, etTime, isTradingDay, tradingDaysBefore } from '@/lib/kit/clock';
+import { earningsCalendar, economicCalendar } from '@/lib/kit/events';
 import { optionLadder, stockPrice } from '@/lib/kit/market';
 import { SCRIPT } from '@/lib/kit/seed';
 
@@ -107,4 +108,31 @@ test('prices do not jump overnight or over a weekend', () => {
     const gap = stockPrice('SPY', etTime(next, '04:00')) / stockPrice('SPY', etTime(day, '20:00') - 1) - 1;
     assert.ok(Math.abs(gap) < 0.012, `${day}: ${gap}`);
   }
+});
+
+test('the events panel is never empty, and only names trading days', () => {
+  for (let i = 0; i < 60; i++) {
+    const now = Date.parse('2026-12-20T15:00:00Z') + i * DAY;
+    const days = economicCalendar(now);
+    assert.ok(days.length > 0 && earningsCalendar(new Set(), now).length > 0);
+    assert.ok(days.every((d) => isTradingDay(d.date) && d.data.length > 0));
+  }
+});
+
+test('the replay quotes meet the price each sample trade closed at', () => {
+  const book = new Book();
+  const closes = book.transactions.filter((t) => t.action.endsWith('to Close'));
+  assert.ok(closes.length > 60);
+  for (const t of closes) {
+    const quote = book.quoteHistory(t.symbol)(Date.parse(t['executed-at']));
+    const price = t.action.startsWith('Buy') ? quote.ask : quote.bid;
+    assert.ok(Math.abs(price - Number(t.price)) < 0.011, `${t.symbol}: ${price} against ${t.price}`);
+  }
+});
+
+test('a past day has chart bars for the whole session', async () => {
+  const [day] = tradingDaysBefore('2026-12-10', 1);
+  const { body } = await call(new Book(Date.parse('2026-12-20T15:00:00Z')), 'GET', `candles?symbol=SPY&interval=2m&days=1&endDate=${day}`);
+  const times = body.candles.map((c: { time: number }) => c.time * 1000);
+  assert.ok(times.some((t: number) => t === etTime(day, '09:30')) && Math.max(...times) < etTime(day, '20:00'));
 });

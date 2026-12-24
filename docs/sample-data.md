@@ -11,6 +11,7 @@ nothing is sent anywhere.
 | `api.ts` | The list of paths and their answers |
 | `book.ts` | Accounts, cash, open trades, waiting orders, notes. Opens and closes trades |
 | `market.ts` | Stock prices, option prices, chart bars |
+| `events.ts` | The made-up economic reports and earnings dates in the Events panel |
 | `clock.ts` | New York time, trading days, session hours |
 | `seed.ts` | What the kit starts with. Change this file to tell your own story |
 | `views.ts` | Turns the book into the shapes the screens read |
@@ -36,5 +37,9 @@ nothing is sent anywhere.
   lose.
 - A stop or a target closes the trade when the price reaches it.
 - Orders for contracts that expire today are refused.
+- In a replay, option quotes lean toward the price each scripted trade closed at,
+  so the chart and the fills agree.
+- The earnings dates and estimates are invented. The companies did not announce
+  them.
 
 To show different numbers, change `seed.ts`, then run `npm test`.

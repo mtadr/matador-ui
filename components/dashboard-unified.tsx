@@ -3,7 +3,7 @@
 import React, { useState, useMemo, useEffect, useContext } from 'react';
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth, isToday, startOfDay, addDays } from 'date-fns';
 import { toZonedTime, fromZonedTime } from 'date-fns-tz';
-import { Calendar, ChevronLeft, ChevronRight, Highlighter, Signal, SignalHigh, SignalMedium, SignalLow, Palette, Archive } from 'lucide-react';
+import { Calendar, Eye, EyeOff, ChevronLeft, ChevronRight, Highlighter, Signal, SignalHigh, SignalMedium, SignalLow, Palette, Archive } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { FullPageView } from '@/components/full-page-view';
 import { DayTradesList } from '@/components/calendar/day-trades-list';
@@ -12,6 +12,10 @@ import { KPI_CAPTION, KPI_ROW_GRID, KpiScrollRow } from '@/components/kpi-scroll
 import type { BuyingPowerUsage } from '@/hooks/useSessionBuyingPowerToday';
 import { JournalDot, useJournalDays } from '@/components/kit/journal-days';
 import { DashboardPnlSummary } from '@/components/dashboard-pnl-summary';
+import { EconomicCalendar } from '@/components/economic-calendar';
+import { EarningsCalendar } from '@/components/earnings-calendar';
+import { ResearchUpcomingEvents } from '@/components/research-upcoming-events';
+import { TransactionModeToggle } from '@/components/transaction-mode-toggle';
 import { getOptionDescription, parseOptionSymbol } from '@/utils/option-utils';
 import { formatKpiDollars, formatSignedDollars } from '@/utils/format-utils';
 import { AppContext } from '@/contexts/context';
@@ -293,7 +297,7 @@ function liveBalanceTile(live: number | null): BalanceTileSpec {
     ...LIVE_BALANCE_TILE,
     title: 'Live balance',
     value: kpiOrDash(live),
-    subtitle: live === null ? 'Paper account selected' : 'Account value',
+    subtitle: live === null ? 'The kit has no live account' : 'Account value',
     opensNetLiq: live !== null,
   };
 }
@@ -323,7 +327,7 @@ function describeBalanceTile(
     title: 'Current Balance',
     value: kpiOrDash(live ?? paper),
     subtitle: <BalanceSplit live={live} paper={paper} />,
-    opensNetLiq: live !== null,
+    opensNetLiq: live !== null || paper != null,
   };
 }
 
@@ -346,7 +350,7 @@ function describeBuyingPowerTile(
   const free = freeBuyingPower(mode, balances);
   const usage = balances?.buyingPowerUsage;
   if (free == null) {
-    const why = free === undefined ? 'Loading buying power…' : mode === 'paper' ? 'No paper ledger in view' : 'Paper account selected';
+    const why = free === undefined ? 'Loading buying power…' : mode === 'paper' ? 'No paper ledger in view' : 'The kit has no live account';
     return { value: kpiOrDash(free), subtitle: why };
   }
   if (!usage) return { value: kpiOrDash(free), subtitle: 'Free to trade now' };
@@ -366,6 +370,7 @@ interface UnifiedDashboardProps {
   transactions: TransactionData[];
   liquidity: DashboardLiquidityData[];
   transactionMode: 'all' | 'live' | 'paper';
+  onTransactionModeChange: (mode: 'all' | 'live' | 'paper') => void;
   // What the balance tile may show for the active lens (see
   // DashboardBalances). The live side overrides the historical-close KPI
   // value — useful for first-run users whose liquidity history is empty or
@@ -377,7 +382,7 @@ interface UnifiedDashboardProps {
   syncPending?: DaySpan[];
 }
 
-export function UnifiedDashboard({ transactions, liquidity, transactionMode, balances, isLoading, syncPending }: UnifiedDashboardProps) {
+export function UnifiedDashboard({ transactions, liquidity, transactionMode, onTransactionModeChange, balances, isLoading, syncPending }: UnifiedDashboardProps) {
   // Get context for account management
   const context = useContext(AppContext);
 
@@ -418,11 +423,13 @@ export function UnifiedDashboard({ transactions, liquidity, transactionMode, bal
   // Modal and UI states
   const [modalDay, setModalDay] = useState<CalendarDay | null>(null);
   const [showSummary, setShowSummary] = useState(false);
+  const [showWidgets, setShowWidgets] = useState(true);
   const [showProfitModal, setShowProfitModal] = useState(false);
   const [showLossModal, setShowLossModal] = useState(false);
   const [showTradesByDateModal, setShowTradesByDateModal] = useState(false);
   const [showTodayTransactionsModal, setShowTodayTransactionsModal] = useState(false);
   const [showNetLiqModal, setShowNetLiqModal] = useState(false);
+  const setTransactionMode = onTransactionModeChange;
   const [marketHolidays, setMarketHolidays] = useState<MarketHoliday[]>([]);
 
   // Journal note state
@@ -1225,6 +1232,23 @@ export function UnifiedDashboard({ transactions, liquidity, transactionMode, bal
             </div>
           </div>
 
+          {/* Transaction Mode Slider Switcher */}
+          <TransactionModeToggle value={transactionMode} onChange={setTransactionMode} />
+
+          <button
+            className={`flex items-center gap-1 sm:gap-1.5 min-h-[34px] max-sm:tap-target sm:min-h-[38px] px-2.5 sm:px-3.5 rounded-xl text-xs sm:text-[12.5px] font-semibold transition-colors shrink-0 ${
+              showWidgets
+                ? 'text-primary bg-[rgba(62,215,140,0.10)]'
+                : 'text-muted-foreground bg-panel hover:bg-hover hover:text-foreground'
+            }`}
+            onClick={() => setShowWidgets(!showWidgets)}
+            type="button"
+            title="Toggle Events Widgets"
+            aria-label="Toggle events widgets"
+          >
+            {showWidgets ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+            <span className="hidden sm:inline">Events</span>
+          </button>
         </div>
       </div>
 
@@ -1391,9 +1415,9 @@ export function UnifiedDashboard({ transactions, liquidity, transactionMode, bal
       </div>
 
       {/* Bottom Section - Calendar and Widgets */}
-      <div className="grid grid-cols-1 gap-6">
+      <div className={`grid gap-6 grid-cols-1 ${showWidgets ? 'lg:grid-cols-3' : 'lg:grid-cols-1'}`}>
         {/* Calendar Section - Full width when no widgets, 2/3 width when widgets shown */}
-        <div className="w-full min-w-0">
+        <div className={`w-full min-w-0 ${showWidgets ? 'lg:col-span-2' : 'lg:col-span-1'}`}>
           <div className={`w-full min-w-0 max-w-full overflow-hidden transition-opacity duration-300 ${isLoading ? 'animate-pulse opacity-60' : ''}`}>
             <div
               className={isMobile ? "grid gap-1" : "grid gap-2"}
@@ -1424,7 +1448,7 @@ export function UnifiedDashboard({ transactions, liquidity, transactionMode, bal
                     key={index}
                     className={`
                       ${getDayBoxClasses(day)}
-                      ${isMobile ? 'min-h-12 p-1 text-xs' : 'aspect-square p-2 text-sm'}
+                      ${isMobile ? 'min-h-12 p-1 text-xs' : 'aspect-square w-full min-h-[124px] p-2 text-sm'}
                       min-w-0 overflow-hidden
                       rounded-[14px] cursor-pointer transition-colors
                       ${day.hasData ? 'hover:bg-hover' : ''}
@@ -1495,6 +1519,21 @@ export function UnifiedDashboard({ transactions, liquidity, transactionMode, bal
           </div>
         </div>
 
+        {/* Right Side Widgets - 1/3 Width - Only show when widgets enabled */}
+        {showWidgets && (
+          <div className="lg:col-span-1 w-full">
+            <div className="space-y-3">
+              {/* Research briefing: upcoming events + tonight's earnings risk */}
+              <ResearchUpcomingEvents />
+
+              {/* Economic Calendar */}
+              <EconomicCalendar />
+
+              {/* Earnings Calendar */}
+              <EarningsCalendar />
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Net Liquidity */}

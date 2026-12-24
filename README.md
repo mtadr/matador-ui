@@ -34,7 +34,9 @@ sends its makers anonymous usage counts from your terminal. To stop that, run
    **Confirm**. Click **Spread** to trade two contracts as one.
 2. **Portfolio.** Watch the trade move. Close it when you like.
 3. **Dashboard.** See your days on the calendar. Click a day to see its trades
-   and write a note.
+   and write a note. Under Timeline, click **Replay** to watch a trade play back.
+   The Events panel lists made-up reports and earnings. **Live** is empty: the
+   kit has only paper accounts.
 4. **Strategies.** Read, change, add or switch off a trading plan. The kit only
    saves the plan. It does not trade it.
 5. **Accounts.** Add a paper account, or move paper money in and out.

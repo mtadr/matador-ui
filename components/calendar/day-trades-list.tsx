@@ -1,16 +1,19 @@
 "use client";
 
 import React, { useState } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, PlayCircle } from 'lucide-react';
 import { SegmentedToggle } from '@/components/ui/segmented-toggle';
+import TradeReplay from '@/components/trade-replay';
 import {
   ACTIVITY_LAYOUT_OPTIONS,
   SortOrderToggle,
   type ActivityLayout,
   type SortOrder,
+  contractTitle,
 } from '@/components/kit/day-view-controls';
 import { ACTION_CODE_LABEL, closeActionCode, openActionCode } from '@/lib/positionDirection';
 import { pairsForDay, type TradePair } from '@/lib/tradePairs';
+import { replayRowFromPair, type ReplayPositionLike } from '@/lib/tradeReplay';
 import { parseOptionSymbol } from '@/utils/option-utils';
 import type { DailyTradingResult } from '@/lib/tradingData';
 
@@ -27,14 +30,30 @@ interface DayTradesListProps {
   defaultLayout: ActivityLayout;
 }
 
+/** Opens the replay player on one contract's round-trips. */
+type ReplayHandler = (symbol: string, pairs: TradePair[]) => void;
+
+type ReplayScope = { underlying: string; contract: string; positions: ReplayPositionLike[] };
+
 /**
  * The calendar day view's trade list, with the Activity page's two lenses:
  * "By symbol" ranks underlyings by P&L with their contracts nested; "Timeline"
- * lists every round-trip in entry order, open ones first.
+ * lists every round-trip in entry order, open ones first. Every round-trip
+ * opens the replay player on its own fills.
  */
 export function DayTradesList({ date, tradesBySymbol, openSymbols, defaultLayout }: DayTradesListProps) {
   const [layout, setLayout] = useState<ActivityLayout>(defaultLayout);
   const [order, setOrder] = useState<SortOrder>('newest');
+  const [replay, setReplay] = useState<ReplayScope | null>(null);
+  const onReplay: ReplayHandler = (symbol, pairs) => {
+    const mult = isOptionSymbol(symbol) ? 100 : 1;
+    setReplay({
+      underlying: underlyingOf(symbol),
+      contract: symbol,
+      // Synthetic ids (<= 0) mark the rows closed even at a $0 close.
+      positions: pairs.map((p, i) => replayRowFromPair(symbol, p, mult, -i)),
+    });
+  };
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
@@ -47,11 +66,39 @@ export function DayTradesList({ date, tradesBySymbol, openSymbols, defaultLayout
         {layout === 'timeline' && <SortOrderToggle order={order} onChange={setOrder} />}
       </div>
       {layout === 'timeline' ? (
-        <TimelineView date={date} tradesBySymbol={tradesBySymbol} openSymbols={openSymbols} order={order} />
+        <TimelineView date={date} tradesBySymbol={tradesBySymbol} openSymbols={openSymbols} order={order} onReplay={onReplay} />
       ) : (
-        <GroupedView date={date} tradesBySymbol={tradesBySymbol} openSymbols={openSymbols} />
+        <GroupedView date={date} tradesBySymbol={tradesBySymbol} openSymbols={openSymbols} onReplay={onReplay} />
+      )}
+      {replay && (
+        <TradeReplay
+          symbol={replay.underlying}
+          date={date}
+          positions={replay.positions}
+          contractLabel={isOptionSymbol(replay.contract) ? contractTitle(replay.contract) : undefined}
+          onClose={() => setReplay(null)}
+        />
       )}
     </div>
+  );
+}
+
+/** Small "▶ Replay" chip; stops the click so it never toggles a parent row. */
+function ReplayButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick();
+      }}
+      title={label}
+      aria-label={label}
+      className="inline-flex items-center gap-1 rounded-md bg-chip px-1.5 py-0.5 text-micro font-semibold uppercase tracking-wider text-muted-foreground hover:bg-hover hover:text-foreground transition-colors shrink-0"
+    >
+      <PlayCircle className="h-3 w-3" />
+      Replay
+    </button>
   );
 }
 
@@ -123,11 +170,13 @@ function RoundTripCard({
   isOption,
   isOpenNow,
   header,
+  onReplay,
 }: {
   pair: TradePair;
   isOption: boolean;
   isOpenNow: boolean;
   header?: React.ReactNode;
+  onReplay: () => void;
 }) {
   const hasClose = pair.closeCost !== undefined;
   const mult = isOption ? 100 : 1;
@@ -176,6 +225,9 @@ function RoundTripCard({
             </>
           )}
         </div>
+        <div className="flex items-center gap-1.5">
+          <ReplayButton label="Replay this trade" onClick={onReplay} />
+        </div>
       </div>
     </div>
   );
@@ -213,10 +265,12 @@ function GroupedView({
   date,
   tradesBySymbol,
   openSymbols,
+  onReplay,
 }: {
   date: string;
   tradesBySymbol: TradesBySymbol;
   openSymbols: Set<string>;
+  onReplay: ReplayHandler;
 }) {
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const toggle = (symbol: string) =>
@@ -246,6 +300,7 @@ function GroupedView({
               isOpenNow={openSymbols.has(symbol)}
               isExpanded={expanded.has(symbol)}
               onToggle={() => toggle(symbol)}
+              onReplay={onReplay}
             />
           ))}
         </div>
@@ -261,6 +316,7 @@ function ContractRow({
   isOpenNow,
   isExpanded,
   onToggle,
+  onReplay,
 }: {
   symbol: string;
   data: SymbolData;
@@ -268,6 +324,7 @@ function ContractRow({
   isOpenNow: boolean;
   isExpanded: boolean;
   onToggle: () => void;
+  onReplay: ReplayHandler;
 }) {
   const isOption = isOptionSymbol(symbol);
   // Pair up front so the header count matches the expanded body.
@@ -305,6 +362,7 @@ function ContractRow({
               <span className="uppercase tracking-wider font-semibold text-primary/90">
                 {pairs.length > 0 ? `Round-trips · ${pairs.length}` : headerLabel}
               </span>
+              {pairs.length > 1 && <ReplayButton label="Replay every trade on this contract" onClick={() => onReplay(symbol, pairs)} />}
             </div>
           </div>
           {pairs.length > 0 ? (
@@ -314,6 +372,7 @@ function ContractRow({
                 pair={p}
                 isOption={isOption}
                 isOpenNow={isOpenNow}
+                onReplay={() => onReplay(symbol, [p])}
               />
             ))
           ) : (
@@ -351,11 +410,13 @@ function TimelineView({
   tradesBySymbol,
   openSymbols,
   order,
+  onReplay,
 }: {
   date: string;
   tradesBySymbol: TradesBySymbol;
   openSymbols: Set<string>;
   order: SortOrder;
+  onReplay: ReplayHandler;
 }) {
   const { open, closed, carriedPnl } = buildTimeline(tradesBySymbol, date, order);
   const realized = closed.reduce((sum, e) => sum + (e.pair.pnl ?? 0), 0) + carriedPnl.reduce((s, c) => s + c.pnl, 0);
@@ -366,6 +427,7 @@ function TimelineView({
       isOption={isOptionSymbol(e.symbol)}
       isOpenNow={openSymbols.has(e.symbol)}
       header={<ContractLabel symbol={e.symbol} />}
+      onReplay={() => onReplay(e.symbol, [e.pair])}
     />
   );
   return (

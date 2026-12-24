@@ -226,15 +226,15 @@ export function priceLevels(symbol: string, now = Date.now()) {
   };
 }
 
-/** One quote a minute for a contract, for its price chart. */
-export function optionHistory(c: Contract, fromMs: number, toMs: number) {
+/** One quote a minute, for a price chart. `quoteAt` prices one contract or a whole spread. */
+export function optionHistory(quoteAt: (ms: number) => { bid: number; ask: number }, fromMs: number, toMs: number) {
   const points: Array<{ t: number; bid: number; ask: number; mark: number }> = [];
   const step = Math.max(1, Math.ceil((toMs - fromMs) / MINUTE / 1500)) * MINUTE;
   for (let t = Math.floor(fromMs / step) * step; t <= toMs; t += step) {
     const minutes = (t - etTime(todayKey(t), '09:30')) / MINUTE;
     if (minutes < 0 || minutes >= 390 || !isTradingDay(todayKey(t))) continue;
-    const { bid, ask, mark } = optionQuote(c, t);
-    points.push({ t: t / 1000, bid, ask, mark });
+    const { bid, ask } = quoteAt(t);
+    points.push({ t: t / 1000, bid, ask, mark: Math.round((bid + ask) * 50) / 100 });
   }
   return points;
 }

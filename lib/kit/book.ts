@@ -132,6 +132,8 @@ export class Book {
   /** Goes up with every order, fill, close and cash move, so screens know to read again. */
   version = 0;
   private lastId = 1000;
+  /** The legs behind each name in the transaction list, so a past trade can be priced again. */
+  private traded = new Map<string, Leg[]>();
 
   constructor(now = Date.now()) {
     const days = tradingDaysBefore(todayKey(now), SCRIPT.length);
@@ -279,6 +281,7 @@ export class Book {
     const credit = isCredit(p.legs);
     const capital = capitalOf(p.legs, p.openPrice, p.quantity);
     const label = labelOf(p.legs);
+    this.traded.set(label, p.legs);
     const amount = step === 'open' ? -capital : capital + profitOf(p, price);
     this.post(p.account, step === 'open' ? 'trade_open' : 'trade_close', amount, `${label} × ${p.quantity} @ $${price.toFixed(2)}`, at, p.id);
     const buys = (step === 'open') !== credit;
@@ -299,6 +302,36 @@ export class Book {
       ...(p.legs.length === 2 && step === 'open' ? { 'capital-reserve': capital.toFixed(2) } : {}),
       mode: 'paper',
     });
+  }
+
+  /**
+   * What a contract or spread was quoted at, for the replay. The sample closes
+   * have a scripted price, so the quotes lean toward it between the open and
+   * the close, and back to the market in the half hour after.
+   */
+  quoteHistory(symbol: string): (ms: number) => { bid: number; ask: number } {
+    const legs = this.traded.get(symbol) ?? [{ contract: contractOf(symbol), side: 'long' as const }];
+    const market = (ms: number) => priceOf(legs, ms);
+    const lean: Array<[at: number, by: number]> = [];
+    const fills = this.transactions.filter((t) => t.symbol === symbol).sort((a, b) => a['executed-at'].localeCompare(b['executed-at']));
+    for (const fill of fills) {
+      const at = Date.parse(fill['executed-at']);
+      const closes = fill.action.endsWith('Close');
+      const { bid, ask } = market(at);
+      const after = lean.at(-1);
+      if (after && after[0] >= at) lean.pop();
+      lean.push([at, closes ? Number(fill.price) - (fill.action.startsWith('Buy') ? ask : bid) : 0]);
+      if (closes) lean.push([at + 30 * MINUTE, 0]);
+    }
+    return (ms) => {
+      const { bid, ask } = market(ms);
+      const next = lean.findIndex(([at]) => at >= ms);
+      if (next < 1) return { bid, ask };
+      const [[from, a], [to, b]] = [lean[next - 1], lean[next]];
+      const by = a + ((b - a) * (ms - from)) / Math.max(1, to - from);
+      const low = Math.max(0.01, cents(bid + by));
+      return { bid: low, ask: Math.max(low, cents(ask + by)) };
+    };
   }
 
   private seedHistory(days: string[]): void {

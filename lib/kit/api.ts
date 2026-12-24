@@ -4,8 +4,9 @@
  * paths and drop `installSampleApi()` from components/kit/app-root.tsx.
  */
 import { Book, BookError, contractOf, spreadOf, type Leg, type Order, type Position } from '@/lib/kit/book';
-import { MINUTE, sessionToday, todayKey } from '@/lib/kit/clock';
-import { LISTINGS, candles, optionHistory, optionLadder, priceLevels, stockPrice } from '@/lib/kit/market';
+import { DAY, MINUTE, etTime, sessionToday, todayKey } from '@/lib/kit/clock';
+import { earningsCalendar, economicCalendar, upcomingEvents } from '@/lib/kit/events';
+import { LISTINGS, candles, optionHistory, optionLadder, optionQuote, priceLevels, stockPrice } from '@/lib/kit/market';
 import { CHANNELS } from '@/lib/kit/seed';
 import { accountsInView, balanceHistory, holdingRow, openRow, orderRow, quoteRow, sum } from '@/lib/kit/views';
 import { getAllMarketHolidays } from '@/lib/marketHours';
@@ -200,18 +201,21 @@ const intervalMinutes = (raw: string | null): number => Number.parseInt(raw ?? '
 const chartBars: Handler = ({ query }) => {
   const symbol = listed(query.get('symbol'));
   const since = Number(query.get('since')) * 1000;
-  const from = since > 0 ? since : Date.now() - (Number(query.get('days')) || 2) * 1440 * MINUTE;
-  return { candles: candles(symbol, intervalMinutes(query.get('interval')), from), source: 'sample', stale: false, queued: false, queuedSince: null, upstreamDegraded: false };
+  const endDate = query.get('endDate');
+  const to = Math.min(Date.now(), endDate ? etTime(endDate, '20:00') - 1 : Infinity);
+  const from = since > 0 ? since : to - (Number(query.get('days')) || 2) * DAY;
+  return { candles: candles(symbol, intervalMinutes(query.get('interval')), from, to), source: 'sample', stale: false, queued: false, queuedSince: null, upstreamDegraded: false };
 };
 
 const optionChart: Handler = ({ book, query }) => {
   const id = Number(query.get('positionId'));
   const position = book.positions.find((p) => p.id === id);
-  const contract = position ? position.legs[0].contract : contractOf(query.get('symbol') ?? '');
+  const symbol = position ? position.legs[0].contract.symbol : query.get('symbol') ?? '';
+  const quoteAt = position ? (ms: number) => optionQuote(position.legs[0].contract, ms) : book.quoteHistory(symbol);
   const to = Math.min(Number(query.get('to')) || Date.now(), Date.now());
   const from = position?.openedAt ?? (Number(query.get('from')) || to - 390 * MINUTE);
   const entry = position ? { t: Math.floor(position.openedAt / 1000), price: position.openPrice } : null;
-  return { occSymbol: contract.symbol, source: 'sample', points: optionHistory(contract, from, to), entry, exit: null, isOpen: true };
+  return { occSymbol: symbol, source: 'sample', points: optionHistory(quoteAt, from, to), entry, exit: null, isOpen: true };
 };
 
 const ladder: Handler = ({ query }) => optionLadder(listed(query.get('symbol')), {
@@ -259,6 +263,9 @@ const ROUTES: Array<[method: string, path: RegExp, handler: Handler]> = [
     return { success: true, status: open ? 'closed' : 'already_closed' };
   }],
   ['GET', /^market-hours$/, () => ({ holidays: getAllMarketHolidays(), today: sessionToday() })],
+  ['GET', /^economic-calendar$/, () => ({ data: economicCalendar() })],
+  ['GET', /^earnings-calendar$/, ({ book }) => ({ data: earningsCalendar(new Set(book.positions.map((p) => p.legs[0].contract.underlying))) })],
+  ['GET', /^research\/watchlist$/, () => upcomingEvents()],
   ['GET', /^trading-journal\/days$/, ({ book }) => ({ days: Object.fromEntries(book.notes.filter((n) => !n.archived).map((n) => [n.trade_date, n.highlight_color])) })],
   ['GET', /^trading-journal$/, ({ book, query }) => book.notes.filter((n) => !n.archived && n.trade_date === query.get('date')).reverse()],
   ['POST', /^trading-journal$/, ({ book, body }) => book.addNote(text(body.trade_date), { text: text(body.notes), impact: Number(body.impact_level) || 2, color: text(body.highlight_color) }, Date.now())],

@@ -31,7 +31,7 @@ function lensBalances(args: {
     const paper = accountBalances == null
       ? (accountBalancesLoading ? undefined : null)
       : paperValues.length === 0 ? null : paperValues.reduce((sum, value) => sum + value, 0);
-    return { live: realBalance ?? undefined, paper, paperAccounts: paperValues.length };
+    return { live: null, paper, paperAccounts: paperValues.length };
   }
   if (selectedAccountNumber && isPaperAccountNumber(selectedAccountNumber)) {
     // The single-account fetch already serves this account's ledger, so it
@@ -42,9 +42,12 @@ function lensBalances(args: {
   return { live: realBalance ?? undefined, paper: null, paperAccounts: 0 };
 }
 
+const NO_HISTORY: never[] = [];
+
 function Dashboard() {
   const context = useContext(AppContext);
   const transactionMode = context.transactionMode;
+  const setTransactionMode = (mode: 'all' | 'live' | 'paper') => context.setTransactionMode(mode);
 
   const accountNumbers = context.accountNumbers ?? [];
   const selectedAccountNumber = accountNumbers[context.selectedAccountIndex ?? 0];
@@ -124,11 +127,12 @@ function Dashboard() {
       )}
       <UnifiedDashboard
         transactions={transactions}
-        liquidity={liquidity}
+        liquidity={transactionMode === 'live' ? NO_HISTORY : liquidity}
         balances={balances}
         isLoading={isLoadingData}
         syncPending={syncPending}
         transactionMode={transactionMode}
+        onTransactionModeChange={setTransactionMode}
       />
     </div>
   );
