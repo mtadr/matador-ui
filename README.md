@@ -1,3 +1,5 @@
+<img src="components/kit/logo.png" alt="The matador-ui logo: a bull" width="120">
+
 # matador-ui
 
 Trading screens for Next.js. They run in your browser on made-up data.

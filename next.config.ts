@@ -5,6 +5,8 @@ import type { NextConfig } from 'next';
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   output: 'export',
+  // The dev badge would cover the profile picture.
+  devIndicators: false,
   // `next dev` would otherwise write an AGENTS.md into the project.
   agentRules: false,
   experimental: { agentUpgrade: false },

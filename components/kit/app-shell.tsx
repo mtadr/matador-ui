@@ -1,12 +1,14 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { CandlestickChart, Users } from 'lucide-react';
 import { observer } from 'mobx-react-lite';
 import { AccountPopover, useAccountSwitcher } from '@/components/kit/account-popover';
+import logo from '@/components/kit/logo.png';
 import { NAV, isActivePath } from '@/components/kit/nav';
+import profile from '@/components/kit/profile.png';
 import { SampleDataLabel } from '@/components/kit/sample-data-label';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useOnScreenKeyboard } from '@/hooks/useOnScreenKeyboard';
@@ -38,16 +40,9 @@ const LeftRail = observer(function LeftRail() {
   return (
     <aside className="hidden md:flex flex-col w-16 shrink-0 bg-sidebar sticky top-0 h-screen">
       <div className="flex h-16 items-center justify-center">
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground"
-          aria-label="Switch account"
-        >
-          <CandlestickChart className="h-5 w-5" />
-          <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-sidebar" style={{ background: color }} />
-        </button>
-        {open && <AccountPopover onClose={() => setOpen(false)} direction="right" />}
+        <Link href="/dashboard" aria-label="Home">
+          <Image src={logo} alt="" width={44} height={44} unoptimized priority />
+        </Link>
       </div>
       <nav className="flex flex-1 flex-col items-center gap-1 py-2" aria-label="Main">
         {NAV.map(({ title, url, icon: Icon }) => (
@@ -69,6 +64,13 @@ const LeftRail = observer(function LeftRail() {
           </Tooltip>
         ))}
       </nav>
+      <div className="flex h-16 items-center justify-center">
+        <button type="button" onClick={() => setOpen((v) => !v)} className="relative h-10 w-10" aria-label="Switch account">
+          <Image src={profile} alt="" width={40} height={40} className="rounded-full" unoptimized />
+          <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-sidebar" style={{ background: color }} />
+        </button>
+        {open && <AccountPopover onClose={() => setOpen(false)} direction="right" />}
+      </div>
     </aside>
   );
 });
@@ -94,7 +96,7 @@ const BottomNav = observer(function BottomNav() {
       ))}
       <button type="button" onClick={() => setOpen((v) => !v)} className={cn(item, 'text-muted-foreground')} aria-label="Switch account">
         <span className="relative">
-          <Users className="h-5 w-5" />
+          <Image src={profile} alt="" width={24} height={24} className="-my-0.5 rounded-full" unoptimized />
           <span className="absolute -bottom-0.5 -right-1 h-2 w-2 rounded-full" style={{ background: color }} />
         </span>
         <span>Switch</span>
