@@ -1,4 +1,4 @@
-# Trading UI kit
+# matador-ui
 
 Trading screens for Next.js. They run in your browser on made-up data.
 You need no keys, no database and no login.
