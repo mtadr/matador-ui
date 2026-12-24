@@ -22,7 +22,7 @@ export function CountChip({ children }: { children: ReactNode }) {
 interface SectionHeaderProps {
   title: string
   count?: ReactNode
-  /** One line: what this tab does. Detail belongs in Docs. */
+  /** One line: what this tab does. */
   description: string
   /** Optional short facts or a legend under the description. */
   notes?: ReactNode

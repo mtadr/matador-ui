@@ -1128,8 +1128,8 @@ export function TradingStrategySidebar({ strategy, onClose, onSave, saving = fal
       {/* Close policy — soft (let positions ride / exit via signal·SL·TP)
           vs hard (force-close at each window end and/or at the bell). The two
           decisions are independent: a strategy can soft-close intraday and
-          still have an EOD safety net via Auto Market Close, or hard-close
-          every window and skip the EOD chip entirely. */}
+          still close at the bell via Auto Market Close, or hard-close
+          every window and skip the bell chip entirely. */}
       <Section title="Close policy">
         <p className="text-[11px] leading-snug text-muted-foreground -mt-1">
           How this strategy <strong className="font-semibold text-foreground">closes</strong> positions.

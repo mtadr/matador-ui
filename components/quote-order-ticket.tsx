@@ -22,7 +22,7 @@ import { toast } from "sonner";
  *
  *   [channel ▾] [Buy|Sell] [Qty] [Limit] [Stop] [Take profit] [Order]
  *
- * One strip, no dialogs. Reuses the composer's order path end to end: the
+ * One strip, no dialogs. The
  * ticket asks POST /api/ai/orders/preview for a priced preview of the EXACT
  * contract (occ_symbol — any expiration, LEAPS included) and places it with
  * POST /api/ai/orders/place carrying the typed quantity, limit, stop and

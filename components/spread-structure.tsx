@@ -135,7 +135,7 @@ export function CloseSpreadButton({ view, onClosed, className }: { view: Structu
         e.stopPropagation();
         run();
       }}
-      title={view.isLive ? 'Close both legs as one broker order' : 'Close both legs as one order'}
+      title={'Close both legs as one order'}
     >
       {busy ? <><Loader2 className="mr-1 h-3 w-3 animate-spin" />Closing…</> : armed ? 'Confirm close' : 'Close spread'}
     </Button>
