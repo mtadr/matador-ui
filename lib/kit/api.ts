@@ -124,7 +124,10 @@ export const ACCOUNTS_CHANGED = 'uikit:accounts-changed';
 
 const changeAccount: Handler = ({ book, body, parts }) => {
   const a = book.account(parts[0]);
-  if (body.horizon === 'swing' || body.horizon === 'intraday') a.horizon = body.horizon;
+  if ((body.horizon === 'swing' || body.horizon === 'intraday') && body.horizon !== a.horizon) {
+    if ([...book.positions, ...book.orders].some((t) => t.account === a.number)) throw new BookError('Close the open positions and orders in this account first');
+    a.horizon = body.horizon;
+  }
   if ('description' in body) a.description = text(body.description) || null;
   const shown = body.showOnDashboard ?? body.show_on_dashboard;
   if (typeof shown === 'boolean') a.showOnDashboard = shown;

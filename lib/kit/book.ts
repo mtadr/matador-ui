@@ -7,7 +7,7 @@ import { comboBook } from '@/lib/kit/combo';
 import {
   LISTINGS, contractSymbol, expirations, nearestStrike, optionQuote, parseContract, stockPrice, type Contract, type OptionKind,
 } from '@/lib/kit/market';
-import { ACCOUNTS, CLOSED_SPREADS, DEV, MAIN, SCRIPT, SPREADS, STRATEGIES, WEEK_REVIEW, type Account, type ScriptedNote, type ScriptedTrade } from '@/lib/kit/seed';
+import { ACCOUNTS, CLOSED_SPREADS, MAIN, SCRIPT, SPREADS, STRATEGIES, WEEK_REVIEW, type Account, type ScriptedNote, type ScriptedTrade } from '@/lib/kit/seed';
 import { roundToTick } from '@/lib/priceTick';
 import { classifyVertical, type VerticalShape } from '@/lib/spreadMath';
 import { structureSymbol } from '@/lib/spreadDisplay';
@@ -358,7 +358,7 @@ export class Book {
     const parts = { underlying: 'AMD', expiration, kind: 'call' as const, strike };
     const legs: Leg[] = [{ contract: { ...parts, symbol: contractSymbol(parts) }, side: 'long' }];
     const limit = roundToTick(priceOf(legs, now).bid * 0.86, 'AMD');
-    this.orders.push({ id: this.nextId(), account: DEV, legs, quantity: 1, stop: null, target: null, limit, createdAt: now - 47 * MINUTE });
+    this.orders.push({ id: this.nextId(), account: MAIN, legs, quantity: 1, stop: null, target: null, limit, createdAt: now - 47 * MINUTE });
   }
 
   addNote(day: string, note: Pick<ScriptedNote, 'text' | 'color'> & { impact: number }, createdAt = etTime(day, '16:20')): JournalNote {

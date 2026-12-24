@@ -1,0 +1,110 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { answer } from '@/lib/kit/api';
+import { Book, capitalOf, exitPrice, profitOf } from '@/lib/kit/book';
+import { DAY, addDays, etTime, isTradingDay, tradingDaysBefore } from '@/lib/kit/clock';
+import { optionLadder, stockPrice } from '@/lib/kit/market';
+import { SCRIPT } from '@/lib/kit/seed';
+
+const MAIN = 'PAPER-DEMO-01';
+
+async function call(book: Book, method: string, path: string, body?: Record<string, unknown>) {
+  const res = answer(book, method, new URL(`/api/${path}`, 'http://localhost'), body);
+  return { status: res.status, body: await res.json() };
+}
+
+/** Previews and places an order the way the ticket does. */
+async function order(book: Book, intent: Record<string, unknown>, limit: number, quantity = 1) {
+  const shown = await call(book, 'POST', 'ai/orders/preview', { account_number: MAIN, intent: { quantity, ...intent } });
+  if (shown.status !== 200) return shown;
+  return call(book, 'POST', 'ai/orders/place', { preview_id: shown.body.preview.preview_id, overrides: { quantity, limit_price: limit } });
+}
+
+function spyCalls() {
+  return optionLadder('SPY', { strikes: 9, expiration: null, offset: 0 }).rows.map(({ call: c }) => ({ symbol: c.occSymbol, ask: c.ask }));
+}
+
+test('a paper trade can be placed, seen and closed', async () => {
+  const book = new Book();
+  const before = book.positions.length;
+  const cash = book.cash(MAIN);
+  const { symbol, ask } = spyCalls()[4];
+  const placed = await order(book, { occ_symbol: symbol, side: 'buy' }, ask + 1);
+  assert.equal(placed.body.ok, true);
+  assert.equal(book.positions.length, before + 1);
+  assert.ok(book.cash(MAIN) < cash);
+
+  const holdings = await call(book, 'GET', `paper-accounts/holdings?account=${MAIN}`);
+  assert.ok(JSON.stringify(holdings.body.holdings).includes(symbol));
+
+  const closed = await call(book, 'POST', 'positions/close', { accountNumber: MAIN, symbol: 'SPY' });
+  assert.equal(closed.body.status, 'liquidated');
+  assert.ok(!book.positions.some((p) => p.account === MAIN && p.legs[0].contract.underlying === 'SPY'));
+});
+
+test('a vertical spread opens as one trade and closes as one', async () => {
+  const book = new Book();
+  const [a, b] = [spyCalls()[4], spyCalls()[6]];
+  const placed = await order(book, { structure: 'bull_call', leg_occ_symbols: [a.symbol, b.symbol] }, 5);
+  assert.equal(placed.body.ok, true);
+  const spread = book.positions.at(-1)!;
+  assert.equal(spread.legs.length, 2);
+  await call(book, 'POST', `positions/structures/${spread.id}/close`);
+  assert.ok(!book.positions.includes(spread));
+});
+
+test('a low limit rests, and can be canceled', async () => {
+  const book = new Book();
+  const before = book.orders.length;
+  await order(book, { occ_symbol: spyCalls()[4].symbol, side: 'buy' }, 0.05);
+  assert.equal(book.orders.length, before + 1);
+  await call(book, 'DELETE', `paper-accounts/${MAIN}/working-orders?id=${book.orders.at(-1)!.id}`);
+  assert.equal(book.orders.length, before);
+});
+
+test('an order larger than the buying power is refused', async () => {
+  const refused = await order(new Book(), { occ_symbol: spyCalls()[0].symbol, side: 'buy' }, 90, 100);
+  assert.equal(refused.status, 400);
+  assert.match(refused.body.error, /buying power/);
+});
+
+test('unknown paths and symbols answer 404 and never reach a network', async () => {
+  assert.equal((await call(new Book(), 'GET', 'nothing/here')).status, 404);
+  assert.equal((await call(new Book(), 'GET', 'option-ladder?symbol=ZZZZ')).status, 404);
+});
+
+test('the "zero trades" day has no trades, and its note says so', () => {
+  const book = new Book();
+  const note = book.notes.find((n) => n.notes.includes('Zero trades'))!;
+  assert.ok(note);
+  assert.equal(book.transactions.filter((t) => t['transaction-date'] === note.trade_date).length, 0);
+});
+
+test('the sample history is not a winning record', () => {
+  const trades = SCRIPT.flatMap((day) => day.trades);
+  assert.ok(trades.reduce((sum, t) => sum + t.pnl, 0) < 0);
+  assert.ok(trades.filter((t) => t.pnl > 0).length < trades.length / 2);
+});
+
+test('the sample book builds, stays modest and adds up on any date', () => {
+  for (let i = 0; i < 12; i++) {
+    const now = Date.parse('2027-01-01T15:00:00Z') + i * 31.3 * DAY;
+    const book = new Book(now);
+    assert.equal(book.positions.length, 5);
+    for (const p of book.positions) {
+      const gain = profitOf(p, exitPrice(p.legs, now)) / capitalOf(p.legs, p.openPrice, p.quantity);
+      assert.ok(Math.abs(gain) < 0.6, `${p.legs[0].contract.symbol} is ${gain} at ${new Date(now).toISOString()}`);
+    }
+    for (const a of book.accounts) assert.equal(book.ledger.filter((r) => r.account === a.number).at(-1)!.balance, book.cash(a.number));
+  }
+});
+
+test('prices do not jump overnight or over a weekend', () => {
+  const days = tradingDaysBefore('2027-03-01', 40);
+  for (const day of days) {
+    let next = addDays(day, 1);
+    while (!isTradingDay(next)) next = addDays(next, 1);
+    const gap = stockPrice('SPY', etTime(next, '04:00')) / stockPrice('SPY', etTime(day, '20:00') - 1) - 1;
+    assert.ok(Math.abs(gap) < 0.012, `${day}: ${gap}`);
+  }
+});

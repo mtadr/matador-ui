@@ -1,6 +1,6 @@
 import { fromZonedTime } from 'date-fns-tz';
 import { etDateKey, isInEtSession } from '@/lib/chart-window';
-import { getMarketHoliday, isMarketClosed } from '@/lib/marketHours';
+import { getAllMarketHolidays, getMarketHoliday, isMarketClosed } from '@/lib/marketHours';
 
 const ET = 'America/New_York';
 export const MINUTE = 60_000;
@@ -59,7 +59,7 @@ export function lastSessionMoment(ms: number): number {
 
 const daySlots = new Map<number, { start: number; index: number }>();
 
-// The New York midnight of each day seen, with its place in the count of weekdays.
+// The New York midnight of each day seen, with its place in the count of trading days.
 const dayStarts = new Map<string, { start: number; index: number }>();
 
 function dayStart(day: string) {
@@ -67,7 +67,9 @@ function dayStart(day: string) {
   if (!known) {
     // 2024-01-01 was a Monday.
     const n = daysBetween('2024-01-01', day);
-    known = { start: etTime(day, '00:00'), index: Math.floor(n / 7) * 5 + Math.min(n - Math.floor(n / 7) * 7, 4) };
+    const weekdays = Math.floor(n / 7) * 5 + Math.min(n - Math.floor(n / 7) * 7, 4);
+    const holidays = getAllMarketHolidays().filter((h) => h.type === 'closed' && h.date <= day && weekday(h.date) % 6 !== 0);
+    known = { start: etTime(day, '00:00'), index: weekdays - holidays.length };
     dayStarts.set(day, known);
   }
   return known;

@@ -1,0 +1,81 @@
+# Trading UI kit
+
+Trading screens for Next.js. They run in your browser on made-up data.
+You need no keys, no database and no login.
+
+> **Everything here is sample data.** The prices, accounts, trades and journal
+> notes are made up. Nothing here is a real result, and nothing here is advice.
+> The trade history loses a little money on purpose.
+
+## Start it
+
+You need Node.js 22 or newer.
+
+```bash
+npm install
+```
+
+```bash
+npm run dev
+```
+
+Then open <http://localhost:3000>.
+
+`npm install` downloads the packages. After that, the kit works offline.
+
+## What you can do
+
+1. **Trade.** Open Trade, search SPY and click a price. Click **Order**, then
+   **Confirm**. Click **Spread** to trade two contracts as one.
+2. **Portfolio.** Watch the trade move. Close it when you like.
+3. **Dashboard.** See your days on the calendar. Click a day to see its trades
+   and write a note.
+4. **Strategies.** Read, change, add or switch off a trading plan. The kit only
+   saves the plan. It does not trade it.
+5. **Accounts.** Add a paper account, or move paper money in and out.
+
+Your changes last until you reload the page.
+
+The sample market has SPY, QQQ, AAPL, MSFT, NVDA, AMD, TSLA and META.
+It trades from 4:00 am to 8:00 pm New York time on trading days. At other times
+prices move only a little.
+
+## How it works
+
+The screens ask for data with `fetch('/api/...')`, as they would with a real
+server. The kit answers those requests inside the browser.
+
+| Folder | What is in it |
+|---|---|
+| `app/` | One folder per screen, and the design system in `globals.css` |
+| `components/` | The screens' parts. `components/ui/` holds the basic blocks |
+| `components/kit/` | The menu, the account switcher and the sample-data label |
+| `hooks/`, `lib/`, `utils/` | What the screens share: dates, money, spread math |
+| `lib/kit/` | The sample data and the made-up market |
+
+More detail: [docs/sample-data.md](docs/sample-data.md).
+
+## Use your own data
+
+1. Build a server that answers the same `/api/...` paths. `lib/kit/api.ts` lists
+   each path and the shape of its answer.
+2. Remove `installSampleApi()` from `components/kit/app-root.tsx`. That file
+   also loads the accounts and the dashboard from the sample book. Point those
+   lines at your server.
+3. Remove `<SampleDataLabel />` from `components/kit/app-shell.tsx` once
+   the data is real.
+
+The kit has no login. Add your own before you show anyone real data.
+
+## Other commands
+
+| Command | What it does |
+|---|---|
+| `npm run build` | Writes a static site to `out/` |
+| `npm test` | Tests the sample data and the paper orders |
+| `npm run typecheck` | Checks the types |
+| `npm run lint` | Checks the code style |
+
+## License
+
+Not chosen yet. See [LICENSE.md](LICENSE.md).

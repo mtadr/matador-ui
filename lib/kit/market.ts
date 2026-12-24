@@ -113,6 +113,14 @@ export function optionQuote(c: Contract, ms: number): OptionQuote {
 /** Fridays for eight weeks, then the third Friday of later months. Never today: the kit opens no same-day contracts. */
 export function expirations(now = Date.now()): Array<{ date: string; dte: number }> {
   const today = todayKey(now);
+  let list = expirationsByDay.get(today);
+  if (!list) expirationsByDay.set(today, (list = expirationsFrom(today)));
+  return list;
+}
+
+const expirationsByDay = new Map<string, Array<{ date: string; dte: number }>>();
+
+function expirationsFrom(today: string): Array<{ date: string; dte: number }> {
   const out: Array<{ date: string; dte: number }> = [];
   for (let n = 1; n <= 200; n++) {
     const friday = addDays(today, n);
