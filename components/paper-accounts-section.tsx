@@ -97,7 +97,7 @@ const TX_LABELS: Record<PaperTransaction['transaction_type'], string> = {
 };
 
 /**
- * Settings → Trading: paper trading accounts with tracked buying power.
+ * Paper trading accounts with tracked buying power.
  * Amber accents keep paper visually distinct from live accounts.
  */
 export function PaperAccountsSection() {
@@ -372,10 +372,10 @@ export function PaperAccountsSection() {
               key={account.account_number}
               className="px-4 py-3 text-sm rounded-2xl bg-[rgba(245,158,11,0.08)]"
             >
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3 sm:flex-nowrap">
                 <div className="h-3 w-3 rounded-full flex-shrink-0 bg-amber-500" />
-                <div className="text-left flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
+                <div className="text-left flex-1 min-w-0 max-sm:basis-[calc(100%-2rem)]">
+                  <div className="flex items-center gap-2 max-sm:flex-wrap">
                     <span className="font-semibold truncate">{account.nickname || 'Paper account'}</span>
                     <Badge variant="outline" className="text-micro uppercase tracking-wide text-amber-500 border-amber-500/40">
                       Paper
@@ -394,7 +394,7 @@ export function PaperAccountsSection() {
                     </p>
                   )}
                 </div>
-                <div className="text-right">
+                <div className="text-right max-sm:ml-6 max-sm:mr-auto max-sm:text-left">
                   <div className="font-semibold font-mono">{formatMoney(account.buying_power)}</div>
                   <div className="text-xs text-muted-foreground">buying power</div>
                 </div>

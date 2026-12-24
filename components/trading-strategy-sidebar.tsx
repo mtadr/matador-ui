@@ -413,39 +413,6 @@ export function TradingStrategySidebar({ strategy, onClose, onSave, saving = fal
           />
         </Field>
 
-        <Field
-          label="Trading mode"
-          action={
-            <span className={`text-[11px] font-medium ${formData.mode === 'live' ? 'text-primary' : 'text-card-sub'}`}>
-              {formData.mode === 'paper' ? 'Simulated' : 'Real money'}
-            </span>
-          }
-        >
-          <div className="flex gap-1 rounded-xl bg-background p-1">
-            <button
-              type="button"
-              onClick={() => setFormData({ ...formData, mode: 'paper' })}
-              className={`flex-1 h-8 rounded-[10px] text-xs font-semibold transition-colors ${
-                formData.mode === 'paper'
-                  ? 'bg-[rgba(96,165,250,0.16)] text-accent-blue'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              Paper
-            </button>
-            <button
-              type="button"
-              onClick={() => setFormData({ ...formData, mode: 'live' })}
-              className={`flex-1 h-8 rounded-[10px] text-xs font-semibold transition-colors ${
-                formData.mode === 'live'
-                  ? 'bg-[rgba(62,215,140,0.16)] text-primary'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              Live
-            </button>
-          </div>
-        </Field>
       </div>
 
       {/* Triggers — narrow which signals this strategy fires on. Every field is

@@ -23,10 +23,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="app-shell min-h-screen flex w-full">
       <LeftRail />
-      <main ref={mainRef} className="app-shell-main flex-1 min-w-0 w-full">
+      <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col md:block">
         <SampleDataLabel />
-        {children}
-      </main>
+        <main ref={mainRef} className="app-shell-main w-full">{children}</main>
+      </div>
       <BottomNav />
     </div>
   );

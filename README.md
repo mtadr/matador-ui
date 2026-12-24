@@ -22,6 +22,9 @@ npm run dev
 Then open <http://localhost:3000>.
 
 `npm install` downloads the packages. After that, the kit works offline.
+The screens send nothing to any server. Next.js, the tool that runs the kit,
+sends its makers anonymous usage counts from your terminal. To stop that, run
+`npx next telemetry disable`.
 
 ## What you can do
 

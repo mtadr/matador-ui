@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { ChevronLeft } from "lucide-react"
+import { SampleDataLabel } from "@/components/kit/sample-data-label"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
@@ -151,6 +152,7 @@ export function FullPageView({
         role="dialog"
         aria-modal="true"
       >
+        <SampleDataLabel />
         <header className="h-14 shrink-0 flex items-center gap-2 px-3">
           <Button
             variant="ghost"
