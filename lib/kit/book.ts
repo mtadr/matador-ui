@@ -1,0 +1,421 @@
+/**
+ * The sample account book: orders, positions, cash and journal notes. It lives
+ * in memory, so everything a visitor does lasts until the page reloads.
+ */
+import { MINUTE, daysBetween, etTime, todayKey, tradingDaysBefore, weekday } from '@/lib/kit/clock';
+import { comboBook } from '@/lib/kit/combo';
+import {
+  LISTINGS, contractSymbol, expirations, nearestStrike, optionQuote, parseContract, stockPrice, type Contract, type OptionKind,
+} from '@/lib/kit/market';
+import { ACCOUNTS, CLOSED_SPREADS, DEV, MAIN, SCRIPT, SPREADS, STRATEGIES, WEEK_REVIEW, type Account, type ScriptedNote, type ScriptedTrade } from '@/lib/kit/seed';
+import { roundToTick } from '@/lib/priceTick';
+import { classifyVertical, type VerticalShape } from '@/lib/spreadMath';
+import { structureSymbol } from '@/lib/spreadDisplay';
+import type { StrategyRow } from '@/lib/strategyForm';
+
+export interface Leg {
+  contract: Contract;
+  side: 'long' | 'short';
+}
+
+interface Trade {
+  account: string;
+  legs: Leg[];
+  quantity: number;
+  stop: number | null;
+  target: number | null;
+}
+
+export interface Position extends Trade {
+  id: number;
+  openedAt: number;
+  /** Per share: what a long or debit spread paid, or a credit spread received. */
+  openPrice: number;
+  legPrices: number[];
+}
+
+export interface Order extends Trade {
+  id: number;
+  limit: number;
+  createdAt: number;
+}
+
+export interface LedgerRow {
+  id: number;
+  account: string;
+  type: 'deposit' | 'withdrawal' | 'trade_open' | 'trade_close';
+  amount: number;
+  balance: number;
+  positionId: number | null;
+  description: string;
+  at: number;
+}
+
+export interface TransactionRow {
+  id: string;
+  action: string;
+  'net-value': string;
+  'transaction-date': string;
+  'executed-at': string;
+  'transaction-type': 'Trade';
+  'transaction-sub-type': string;
+  symbol: string;
+  'underlying-symbol': string;
+  'instrument-type': 'Equity Option';
+  quantity: string;
+  price: string;
+  'account-number': string;
+  'capital-reserve'?: string;
+  mode: 'paper';
+}
+
+export interface JournalNote {
+  id: number;
+  trade_date: string;
+  notes: string;
+  impact_level: number;
+  highlight_color: string;
+  created_at: string;
+  archived: boolean;
+}
+
+export class BookError extends Error {}
+
+const cents = (n: number): number => Math.round(n * 100) / 100;
+
+export const spreadOf = (legs: Leg[]): VerticalShape | null => {
+  if (legs.length !== 2) return null;
+  const c = classifyVertical(legs.map((l) => ({ side: l.side, optionType: l.contract.kind, strike: l.contract.strike })));
+  return c.ok ? c.shape : null;
+};
+
+/** What the trade can be bought and sold for now, per share. */
+export function priceOf(legs: Leg[], ms = Date.now()): { bid: number; ask: number } {
+  const quotes = legs.map((l) => optionQuote(l.contract, ms));
+  if (legs.length === 1) return quotes[0];
+  const book = comboBook(legs.map((l) => ({ side: l.side, optionType: l.contract.kind, strike: l.contract.strike })), quotes);
+  if (!book) throw new BookError('No price for this spread right now');
+  return book;
+}
+
+const isCredit = (legs: Leg[]): boolean => spreadOf(legs)?.netEffect === 'credit';
+
+/** What closing now would trade at: sell a long at the bid, buy a credit spread back at the ask. */
+export const exitPrice = (legs: Leg[], ms = Date.now()): number => (isCredit(legs) ? priceOf(legs, ms).ask : priceOf(legs, ms).bid);
+
+/** Money the trade ties up: its cost, or a credit spread's largest loss. */
+export function capitalOf(legs: Leg[], price: number, quantity: number): number {
+  const shape = spreadOf(legs);
+  const perShare = shape?.netEffect === 'credit' ? shape.width - price : price;
+  return cents(perShare * quantity * 100);
+}
+
+export const profitOf = (p: Position, price: number): number => (
+  cents((isCredit(p.legs) ? p.openPrice - price : price - p.openPrice) * p.quantity * 100)
+);
+
+export const labelOf = (legs: Leg[]): string => (
+  legs.length === 1 ? legs[0].contract.symbol : structureSymbol(legs[0].contract.underlying, legs.map((l) => l.contract.symbol))
+);
+
+export class Book {
+  accounts: Account[] = ACCOUNTS.map((a) => ({ ...a }));
+  positions: Position[] = [];
+  orders: Order[] = [];
+  ledger: LedgerRow[] = [];
+  transactions: TransactionRow[] = [];
+  notes: JournalNote[] = [];
+  strategies: StrategyRow[] = structuredClone(STRATEGIES);
+  /** The account the screens look at, or 'all'. */
+  scope = 'all';
+  peakToday: Record<string, number> = {};
+  /** Goes up with every order, fill, close and cash move, so screens know to read again. */
+  version = 0;
+  private lastId = 1000;
+
+  constructor(now = Date.now()) {
+    const days = tradingDaysBefore(todayKey(now), SCRIPT.length);
+    this.accounts.forEach((a) => this.post(a.number, 'deposit', a.startingBalance, 'Starting balance', etTime(days[0], '09:00')));
+    this.seedHistory(days);
+    this.seedOpenPositions(days, now);
+    this.seedRestingOrder(now);
+    this.sortLedger();
+    this.trackPeak();
+  }
+
+  nextId(): number {
+    this.lastId += 1;
+    return this.lastId;
+  }
+
+  account(number: string): Account {
+    const found = this.accounts.find((a) => a.number === number);
+    if (!found) throw new BookError('Account not found');
+    return found;
+  }
+
+  cash(account: string): number {
+    return cents(this.ledger.reduce((sum, r) => (r.account === account ? sum + r.amount : sum), 0));
+  }
+
+  inUse(account: string): number {
+    return cents(this.positions.reduce((sum, p) => (p.account === account ? sum + capitalOf(p.legs, p.openPrice, p.quantity) : sum), 0));
+  }
+
+  /** Cash plus what the open trades are worth, at a moment in the past or now. */
+  equity(account: string, ms = Date.now()): number {
+    const cash = this.ledger.reduce((sum, r) => (r.account === account && r.at <= ms ? sum + r.amount : sum), 0);
+    const open = this.positions.filter((p) => p.account === account && p.openedAt <= ms)
+      .reduce((sum, p) => sum + capitalOf(p.legs, p.openPrice, p.quantity) + profitOf(p, exitPrice(p.legs, ms)), 0);
+    return cents(cash + open);
+  }
+
+  move(account: string, type: 'deposit' | 'withdrawal', amount: number): number {
+    if (!(amount > 0)) throw new BookError('Enter an amount above $0');
+    if (type === 'withdrawal' && amount > this.cash(account)) throw new BookError('That is more than the free balance');
+    if (type === 'deposit' && this.cash(account) + amount > 100_000) throw new BookError('A paper account can hold up to $100,000');
+    this.post(account, type, type === 'deposit' ? amount : -amount, type === 'deposit' ? 'Deposit' : 'Withdrawal', Date.now());
+    return this.cash(account);
+  }
+
+  /** Buys now when the limit reaches the asking price; otherwise the order rests. */
+  place(trade: Trade, limit: number): Order | Position {
+    const cost = capitalOf(trade.legs, limit, trade.quantity);
+    const free = this.cash(trade.account) - this.reserved(trade.account);
+    if (cost > free) throw new BookError(`Not enough buying power: this needs $${cost.toFixed(2)} and $${free.toFixed(2)} is free`);
+    const order: Order = { ...trade, id: this.nextId(), limit, createdAt: Date.now() };
+    const book = priceOf(trade.legs);
+    const natural = isCredit(trade.legs) ? book.bid : book.ask;
+    if (isCredit(trade.legs) ? limit <= natural : limit >= natural) return this.open(order, natural);
+    this.orders.push(order);
+    this.version += 1;
+    return order;
+  }
+
+  /** Money set aside for resting orders. */
+  reserved(account: string): number {
+    return cents(this.orders.reduce((sum, o) => (o.account === account ? sum + capitalOf(o.legs, o.limit, o.quantity) : sum), 0));
+  }
+
+  fillAtMarket(id: number): number {
+    const order = this.takeOrder(id);
+    const book = priceOf(order.legs);
+    return this.open(order, isCredit(order.legs) ? book.bid : book.ask).openPrice;
+  }
+
+  changeOrder(id: number, change: { limit?: number; quantity?: number }): void {
+    const order = this.orders.find((o) => o.id === id);
+    if (!order) throw new BookError('This order already filled or was canceled');
+    const next = { ...order, limit: change.limit ?? order.limit, quantity: change.quantity ?? order.quantity };
+    const freed = capitalOf(order.legs, order.limit, order.quantity);
+    if (capitalOf(next.legs, next.limit, next.quantity) > this.cash(order.account) - this.reserved(order.account) + freed) {
+      throw new BookError('Not enough buying power for that change');
+    }
+    Object.assign(order, next);
+    this.version += 1;
+  }
+
+  cancelOrder(id: number): void {
+    this.takeOrder(id);
+  }
+
+  close(id: number, quantity?: number, price?: number): void {
+    const p = this.positions.find((x) => x.id === id);
+    if (!p) throw new BookError('This position is already closed');
+    const count = Math.min(quantity ?? p.quantity, p.quantity);
+    this.record({ ...p, quantity: count }, price ?? exitPrice(p.legs), Date.now(), 'close');
+    if (count === p.quantity) this.positions = this.positions.filter((x) => x.id !== id);
+    else p.quantity -= count;
+  }
+
+  /** Fills resting orders the market has reached and runs stops and targets. */
+  tick(): void {
+    for (const order of [...this.orders]) {
+      const { bid, ask } = priceOf(order.legs);
+      const mid = (bid + ask) / 2;
+      const reached = isCredit(order.legs) ? mid >= order.limit : mid <= order.limit;
+      if (reached) this.open(this.takeOrder(order.id), order.limit);
+    }
+    for (const p of [...this.positions]) {
+      const price = exitPrice(p.legs);
+      const credit = isCredit(p.legs);
+      const stopped = p.stop !== null && (credit ? price >= p.stop : price <= p.stop);
+      const done = p.target !== null && (credit ? price <= p.target : price >= p.target);
+      if (stopped || done) this.close(p.id, undefined, price);
+    }
+  }
+
+  trackPeak(): void {
+    for (const a of this.accounts) this.peakToday[a.number] = Math.max(this.peakToday[a.number] ?? 0, this.inUse(a.number));
+  }
+
+  private takeOrder(id: number): Order {
+    const order = this.orders.find((o) => o.id === id);
+    if (!order) throw new BookError('This order already filled or was canceled');
+    this.orders = this.orders.filter((o) => o.id !== id);
+    this.version += 1;
+    return order;
+  }
+
+  private open(order: Trade, price: number, at = Date.now()): Position {
+    const { account, legs, quantity, stop, target } = order;
+    const position: Position = {
+      account, legs, quantity, stop, target, id: this.nextId(), openedAt: at, openPrice: price,
+      legPrices: legs.map((l) => optionQuote(l.contract, at).mark),
+    };
+    this.positions.push(position);
+    this.record(position, price, at, 'open');
+    this.trackPeak();
+    return position;
+  }
+
+  private post(account: string, type: LedgerRow['type'], amount: number, description: string, at: number, positionId: number | null = null): void {
+    this.version += 1;
+    this.ledger.push({ id: this.nextId(), account, type, amount: cents(amount), balance: cents(this.cash(account) + amount), positionId, description, at });
+  }
+
+  /** Writes a fill to the ledger and to the transaction list the dashboard reads. */
+  private record(p: Position, price: number, at: number, step: 'open' | 'close'): void {
+    const credit = isCredit(p.legs);
+    const capital = capitalOf(p.legs, p.openPrice, p.quantity);
+    const label = labelOf(p.legs);
+    const amount = step === 'open' ? -capital : capital + profitOf(p, price);
+    this.post(p.account, step === 'open' ? 'trade_open' : 'trade_close', amount, `${label} × ${p.quantity} @ $${price.toFixed(2)}`, at, p.id);
+    const buys = (step === 'open') !== credit;
+    this.transactions.push({
+      id: `paper-${this.nextId()}`,
+      action: `${buys ? 'Buy' : 'Sell'} to ${step === 'open' ? 'Open' : 'Close'}`,
+      'net-value': (price * p.quantity * 100).toFixed(2),
+      'transaction-date': todayKey(at),
+      'executed-at': new Date(at).toISOString(),
+      'transaction-type': 'Trade',
+      'transaction-sub-type': `${buys ? 'Buy' : 'Sell'} to ${step === 'open' ? 'Open' : 'Close'}`,
+      symbol: label,
+      'underlying-symbol': p.legs[0].contract.underlying,
+      'instrument-type': 'Equity Option',
+      quantity: String(p.quantity),
+      price: price.toFixed(2),
+      'account-number': p.account,
+      ...(p.legs.length === 2 && step === 'open' ? { 'capital-reserve': capital.toFixed(2) } : {}),
+      mode: 'paper',
+    });
+  }
+
+  private seedHistory(days: string[]): void {
+    SCRIPT.forEach((script, i) => {
+      script.trades.forEach((t) => this.replay(days[i], t));
+      if (script.note) this.addNote(days[i], script.note);
+    });
+    const free = days.filter((_, i) => !SCRIPT[i].note);
+    const friday = [...free].reverse().find((d) => weekday(d) === 5) ?? free[free.length - 1];
+    this.addNote(friday, WEEK_REVIEW);
+    for (const s of CLOSED_SPREADS) {
+      const legs = verticalLegs(s.symbol, s.kind, s.effect, s.width, etTime(days[days.length - s.opened], '10:20'), 28);
+      const openAt = etTime(days[days.length - s.opened], '10:20');
+      const closeAt = etTime(days[days.length - s.closed], '11:10');
+      this.closedTrade(SPREADS, legs, s.quantity, s.pnl, openAt, closeAt);
+    }
+  }
+
+  private replay(day: string, t: ScriptedTrade): void {
+    const openAt = etTime(day, t.open);
+    const strike = nearestStrike(t.symbol, stockPrice(t.symbol, openAt));
+    const expiration = (expirations(openAt).find((e) => e.dte >= 3) ?? expirations(openAt)[0]).date;
+    const parts = { underlying: t.symbol, expiration, kind: t.kind, strike };
+    const legs: Leg[] = [{ contract: { ...parts, symbol: contractSymbol(parts) }, side: 'long' }];
+    this.closedTrade(t.account, legs, t.quantity, t.pnl, openAt, etTime(day, t.close));
+  }
+
+  private closedTrade(account: string, legs: Leg[], quantity: number, pnl: number, openAt: number, closeAt: number): void {
+    const credit = isCredit(legs);
+    const book = priceOf(legs, openAt);
+    const openPrice = cents(credit ? book.bid : book.ask);
+    const step = cents(pnl / quantity / 100) * (credit ? -1 : 1);
+    const p: Position = { id: this.nextId(), account, legs, quantity, stop: null, target: null, openedAt: openAt, openPrice, legPrices: [] };
+    this.record(p, openPrice, openAt, 'open');
+    this.record(p, Math.max(0.01, cents(openPrice + step)), closeAt, 'close');
+  }
+
+  private seedOpenPositions(days: string[], now: number): void {
+    const at = (back: number, time: string) => etTime(days[days.length - back], time);
+    const single = (symbol: string, quantity: number, back: number, time: string, dte: number, winner: boolean) => {
+      const openedAt = at(back, time);
+      const legs = [leaningLeg(symbol, openedAt, now, dte, winner)];
+      this.open({ account: MAIN, legs, quantity, stop: null, target: null }, priceOf(legs, openedAt).ask, openedAt);
+    };
+    single('SPY', 2, 3, '10:14', 24, true);
+    single('NVDA', 1, 2, '09:52', 17, false);
+    single('AAPL', 1, 4, '11:08', 38, true);
+    const spread = (symbol: string, kind: OptionKind, effect: 'debit' | 'credit', back: number) => {
+      const openedAt = at(back, '10:35');
+      const legs = verticalLegs(symbol, kind, effect, 5, openedAt, 28);
+      const book = priceOf(legs, openedAt);
+      this.open({ account: SPREADS, legs, quantity: 1, stop: null, target: null }, effect === 'credit' ? book.bid : book.ask, openedAt);
+    };
+    spread('QQQ', 'call', 'debit', 4);
+    spread('SPY', 'put', 'credit', 6);
+  }
+
+  /** One buy order far enough under the market that it is still waiting. */
+  private seedRestingOrder(now: number): void {
+    const strike = nearestStrike('AMD', stockPrice('AMD', now));
+    const expiration = (expirations(now).find((e) => e.dte >= 10) ?? expirations(now)[0]).date;
+    const parts = { underlying: 'AMD', expiration, kind: 'call' as const, strike };
+    const legs: Leg[] = [{ contract: { ...parts, symbol: contractSymbol(parts) }, side: 'long' }];
+    const limit = roundToTick(priceOf(legs, now).bid * 0.86, 'AMD');
+    this.orders.push({ id: this.nextId(), account: DEV, legs, quantity: 1, stop: null, target: null, limit, createdAt: now - 47 * MINUTE });
+  }
+
+  addNote(day: string, note: Pick<ScriptedNote, 'text' | 'color'> & { impact: number }, createdAt = etTime(day, '16:20')): JournalNote {
+    const row: JournalNote = {
+      id: this.nextId(), trade_date: day, notes: note.text, impact_level: note.impact,
+      highlight_color: note.color, created_at: new Date(createdAt).toISOString(), archived: false,
+    };
+    this.notes.push(row);
+    return row;
+  }
+
+  /** History was written out of order; put it in time order and restate the running balances. */
+  private sortLedger(): void {
+    this.ledger.sort((a, b) => a.at - b.at);
+    const running: Record<string, number> = {};
+    for (const row of this.ledger) {
+      running[row.account] = cents((running[row.account] ?? 0) + row.amount);
+      row.balance = running[row.account];
+    }
+  }
+}
+
+/** Two legs, `width` apart, near the price at `ms`. */
+function verticalLegs(underlying: string, kind: OptionKind, effect: 'debit' | 'credit', width: number, ms: number, dte: number): Leg[] {
+  const expiration = (expirations(ms).find((e) => e.dte >= dte) ?? expirations(ms)[0]).date;
+  const sign = kind === 'call' ? 1 : -1;
+  const near = nearestStrike(underlying, stockPrice(underlying, ms) * (effect === 'credit' ? 1 + sign * 0.02 : 1));
+  const make = (strike: number, side: Leg['side']): Leg => {
+    const parts = { underlying, expiration, kind, strike };
+    return { contract: { ...parts, symbol: contractSymbol(parts) }, side };
+  };
+  const far = near + sign * Math.max(width, LISTINGS[underlying].strikeStep);
+  return effect === 'debit' ? [make(near, 'long'), make(far, 'short')] : [make(near, 'short'), make(far, 'long')];
+}
+
+/** A call or a put, whichever has gained (or lost) more since `openedAt`, so the list shows both. */
+function leaningLeg(underlying: string, openedAt: number, now: number, dte: number, winner: boolean): Leg {
+  const expiration = (expirations(openedAt).find((e) => e.dte >= dte) ?? expirations(openedAt)[0]).date;
+  const strike = nearestStrike(underlying, stockPrice(underlying, openedAt));
+  const [best, other] = (['call', 'put'] as OptionKind[]).map((kind) => {
+    const parts = { underlying, expiration, kind, strike };
+    const contract = { ...parts, symbol: contractSymbol(parts) };
+    return { contract, gain: optionQuote(contract, now).bid - optionQuote(contract, openedAt).ask };
+  }).sort((a, b) => b.gain - a.gain);
+  return { contract: (winner ? best : other).contract, side: 'long' };
+}
+
+export const contractOf = (symbol: string): Contract => {
+  const c = parseContract(symbol);
+  if (!c) throw new BookError('The sample market does not list this contract');
+  return c;
+};
+
+export const daysHeld = (p: Position): number => daysBetween(todayKey(p.openedAt), todayKey());
+

@@ -1,0 +1,105 @@
+'use client';
+
+import { useEffect, useRef } from 'react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { CandlestickChart, Users } from 'lucide-react';
+import { observer } from 'mobx-react-lite';
+import { AccountPopover, useAccountSwitcher } from '@/components/kit/account-popover';
+import { NAV, isActivePath } from '@/components/kit/nav';
+import { SampleDataLabel } from '@/components/kit/sample-data-label';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { useOnScreenKeyboard } from '@/hooks/useOnScreenKeyboard';
+import { cn } from '@/lib/utils';
+
+/** Menu on the left on wide screens, along the bottom on phones. */
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const mainRef = useRef<HTMLElement | null>(null);
+  // On phones <main> scrolls, not the page, so a new screen starts at the top by hand.
+  useEffect(() => {
+    if (mainRef.current) mainRef.current.scrollTop = 0;
+  }, [pathname]);
+  return (
+    <div className="app-shell min-h-screen flex w-full">
+      <LeftRail />
+      <main ref={mainRef} className="app-shell-main flex-1 min-w-0 w-full">
+        <SampleDataLabel />
+        {children}
+      </main>
+      <BottomNav />
+    </div>
+  );
+}
+
+const LeftRail = observer(function LeftRail() {
+  const pathname = usePathname();
+  const { open, setOpen, color } = useAccountSwitcher();
+  return (
+    <aside className="hidden md:flex flex-col w-16 shrink-0 bg-sidebar sticky top-0 h-screen">
+      <div className="flex h-16 items-center justify-center">
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground"
+          aria-label="Switch account"
+        >
+          <CandlestickChart className="h-5 w-5" />
+          <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-sidebar" style={{ background: color }} />
+        </button>
+        {open && <AccountPopover onClose={() => setOpen(false)} direction="right" />}
+      </div>
+      <nav className="flex flex-1 flex-col items-center gap-1 py-2" aria-label="Main">
+        {NAV.map(({ title, url, icon: Icon }) => (
+          <Tooltip key={url}>
+            <TooltipTrigger asChild>
+              <Link
+                href={url}
+                aria-label={title}
+                aria-current={isActivePath(pathname, url) ? 'page' : undefined}
+                className={cn(
+                  'flex h-11 w-11 items-center justify-center rounded-xl transition-colors',
+                  isActivePath(pathname, url) ? 'bg-[rgba(62,215,140,0.10)] text-primary' : 'text-muted-foreground/60 hover:bg-hover hover:text-foreground',
+                )}
+              >
+                <Icon className="h-5 w-5" />
+              </Link>
+            </TooltipTrigger>
+            <TooltipContent side="right">{title}</TooltipContent>
+          </Tooltip>
+        ))}
+      </nav>
+    </aside>
+  );
+});
+
+const BottomNav = observer(function BottomNav() {
+  const pathname = usePathname();
+  const { open, setOpen, color } = useAccountSwitcher();
+  const keyboardOpen = useOnScreenKeyboard();
+  if (keyboardOpen) return null;
+  const item = 'flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl py-2 text-[10px] font-medium';
+  return (
+    <nav className="mobile-nav md:hidden flex shrink-0 items-stretch gap-0.5 bg-sidebar px-1.5 pt-1.5" aria-label="Main">
+      {NAV.map(({ title, url, icon: Icon }) => (
+        <Link
+          key={url}
+          href={url}
+          aria-current={isActivePath(pathname, url) ? 'page' : undefined}
+          className={cn(item, isActivePath(pathname, url) ? 'text-primary' : 'text-muted-foreground')}
+        >
+          <Icon className="h-5 w-5" />
+          <span className="max-w-full truncate">{title}</span>
+        </Link>
+      ))}
+      <button type="button" onClick={() => setOpen((v) => !v)} className={cn(item, 'text-muted-foreground')} aria-label="Switch account">
+        <span className="relative">
+          <Users className="h-5 w-5" />
+          <span className="absolute -bottom-0.5 -right-1 h-2 w-2 rounded-full" style={{ background: color }} />
+        </span>
+        <span>Switch</span>
+      </button>
+      {open && <AccountPopover onClose={() => setOpen(false)} direction="up" />}
+    </nav>
+  );
+});
