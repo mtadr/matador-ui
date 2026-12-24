@@ -3,7 +3,7 @@
  * exchange or data company. The same moment always gives the same price, so
  * charts, quotes and fills agree with each other.
  */
-import { DAY, MINUTE, addDays, daysBetween, etTime, inSession, isTradingDay, lastSessionMoment, todayKey, weekday } from '@/lib/kit/clock';
+import { DAY, MINUTE, addDays, daysBetween, etTime, inSession, marketTime, isTradingDay, lastSessionMoment, todayKey, weekday } from '@/lib/kit/clock';
 import { hash01, seedOf, smoothNoise } from '@/lib/kit/random';
 import { roundToTick, tickFor } from '@/lib/priceTick';
 
@@ -36,17 +36,13 @@ function curveSum(symbol: string, ms: number, curves: number[]): number {
   const { vol } = LISTINGS[symbol];
   const daily = vol / Math.sqrt(252);
   const seed = seedOf(symbol);
-  // Moves inside a day are drawn larger, as real sessions are busier than the hours between them.
-  return curves.reduce((sum, period, i) => {
-    const size = daily * Math.sqrt(period / DAY) * (period < DAY ? 1.1 : 0.55);
-    return sum + size * smoothNoise(seed + i + curves.length * 7919, ms / period);
-  }, 0);
+  return curves.reduce((sum, period, i) => sum + daily * 0.62 * Math.sqrt(period / DAY) * smoothNoise(seed + i + curves.length * 7919, ms / period), 0);
 }
 
 /** The stock's price at a moment. Outside the session it keeps moving gently around the last price. */
 export function stockPrice(symbol: string, ms: number): number {
   const anchor = lastSessionMoment(ms);
-  const drift = curveSum(symbol, anchor, CURVES) + (anchor === ms ? 0 : curveSum(symbol, ms, FAST_CURVES));
+  const drift = curveSum(symbol, marketTime(anchor), CURVES) + (anchor === ms ? 0 : curveSum(symbol, ms, FAST_CURVES));
   return Math.round(LISTINGS[symbol].level * Math.exp(drift) * 100) / 100;
 }
 

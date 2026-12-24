@@ -337,23 +337,18 @@ export class Book {
   }
 
   private seedOpenPositions(days: string[], now: number): void {
-    const at = (back: number, time: string) => etTime(days[days.length - back], time);
-    const single = (symbol: string, quantity: number, back: number, time: string, dte: number, winner: boolean) => {
-      const openedAt = at(back, time);
-      const legs = [leaningLeg(symbol, openedAt, now, dte, winner)];
-      this.open({ account: MAIN, legs, quantity, stop: null, target: null }, priceOf(legs, openedAt).ask, openedAt);
-    };
-    single('SPY', 2, 3, '10:14', 24, true);
-    single('NVDA', 1, 2, '09:52', 17, false);
-    single('AAPL', 1, 4, '11:08', 38, true);
-    const spread = (symbol: string, kind: OptionKind, effect: 'debit' | 'credit', back: number) => {
-      const openedAt = at(back, '10:35');
-      const legs = verticalLegs(symbol, kind, effect, 5, openedAt, 28);
-      const book = priceOf(legs, openedAt);
-      this.open({ account: SPREADS, legs, quantity: 1, stop: null, target: null }, effect === 'credit' ? book.bid : book.ask, openedAt);
-    };
-    spread('QQQ', 'call', 'debit', 4);
-    spread('SPY', 'put', 'credit', 6);
+    const entry = (backs: number[], legsAt: (ms: number) => Leg[][], gain: number) => (
+      closestEntry(backs.flatMap((back) => ENTRY_TIMES.map((time) => etTime(days[days.length - back], time))), legsAt, gain, now)
+    );
+    const open = (account: string, quantity: number, { legs, at, price }: Entry) => (
+      this.open({ account, legs, quantity, stop: null, target: null }, price, at)
+    );
+    const single = (symbol: string, dte: number) => (ms: number) => [[atTheMoney(symbol, 'call', ms, dte)], [atTheMoney(symbol, 'put', ms, dte)]];
+    open(MAIN, 2, entry([1, 2, 3, 4], single('SPY', 24), 0.09));
+    open(MAIN, 1, entry([1, 2, 3, 5], single('NVDA', 17), -0.17));
+    open(MAIN, 1, entry([1, 3, 4, 5, 6], single('AAPL', 38), 0.05));
+    open(SPREADS, 1, entry([1, 2, 3, 4, 5], (ms) => [verticalLegs('QQQ', 'call', 'debit', 5, ms, 28)], -0.08));
+    open(SPREADS, 1, entry([2, 4, 5, 6, 7], (ms) => [verticalLegs('SPY', 'put', 'credit', 5, ms, 28)], 0.1));
   }
 
   /** One buy order far enough under the market that it is still waiting. */
@@ -399,16 +394,37 @@ function verticalLegs(underlying: string, kind: OptionKind, effect: 'debit' | 'c
   return effect === 'debit' ? [make(near, 'long'), make(far, 'short')] : [make(near, 'short'), make(far, 'long')];
 }
 
-/** A call or a put, whichever has gained (or lost) more since `openedAt`, so the list shows both. */
-function leaningLeg(underlying: string, openedAt: number, now: number, dte: number, winner: boolean): Leg {
-  const expiration = (expirations(openedAt).find((e) => e.dte >= dte) ?? expirations(openedAt)[0]).date;
-  const strike = nearestStrike(underlying, stockPrice(underlying, openedAt));
-  const [best, other] = (['call', 'put'] as OptionKind[]).map((kind) => {
-    const parts = { underlying, expiration, kind, strike };
-    const contract = { ...parts, symbol: contractSymbol(parts) };
-    return { contract, gain: optionQuote(contract, now).bid - optionQuote(contract, openedAt).ask };
-  }).sort((a, b) => b.gain - a.gain);
-  return { contract: (winner ? best : other).contract, side: 'long' };
+function atTheMoney(underlying: string, kind: OptionKind, ms: number, dte: number): Leg {
+  const expiration = (expirations(ms).find((e) => e.dte >= dte) ?? expirations(ms)[0]).date;
+  const parts = { underlying, expiration, kind, strike: nearestStrike(underlying, stockPrice(underlying, ms)) };
+  return { contract: { ...parts, symbol: contractSymbol(parts) }, side: 'long' };
+}
+
+const ENTRY_TIMES = ['09:52', '10:35', '11:20', '13:08', '14:26', '15:14'];
+
+interface Entry {
+  legs: Leg[];
+  at: number;
+  price: number;
+}
+
+/**
+ * Of the moments a trade could have opened, the one whose gain by now is
+ * nearest to `gain`. Keeps the open trades a modest mix of up and down.
+ */
+function closestEntry(times: number[], legsAt: (ms: number) => Leg[][], gain: number, now: number): Entry {
+  let best: Entry | null = null;
+  let bestMiss = Infinity;
+  for (const at of times) {
+    for (const legs of legsAt(at)) {
+      const book = priceOf(legs, at);
+      const price = isCredit(legs) ? book.bid : book.ask;
+      const made = (exitPrice(legs, now) - price) * (isCredit(legs) ? -1 : 1) * 100;
+      const miss = Math.abs(made / capitalOf(legs, price, 1) - gain);
+      if (miss < bestMiss) [best, bestMiss] = [{ legs, at, price }, miss];
+    }
+  }
+  return best!;
 }
 
 export const contractOf = (symbol: string): Contract => {

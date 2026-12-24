@@ -57,6 +57,38 @@ export function lastSessionMoment(ms: number): number {
   return etTime(day, '20:00') - 1;
 }
 
+const daySlots = new Map<number, { start: number; index: number }>();
+
+// The New York midnight of each day seen, with its place in the count of weekdays.
+const dayStarts = new Map<string, { start: number; index: number }>();
+
+function dayStart(day: string) {
+  let known = dayStarts.get(day);
+  if (!known) {
+    // 2024-01-01 was a Monday.
+    const n = daysBetween('2024-01-01', day);
+    known = { start: etTime(day, '00:00'), index: Math.floor(n / 7) * 5 + Math.min(n - Math.floor(n / 7) * 7, 4) };
+    dayStarts.set(day, known);
+  }
+  return known;
+}
+
+/**
+ * A clock that runs only while the sample market trades, so prices do not
+ * jump over nights and weekends. One trading day is one `DAY`; the regular
+ * session (9:30 to 4:00) takes 80% of it. `ms` must fall in a session.
+ */
+export function marketTime(ms: number): number {
+  const slot = Math.floor(ms / (5 * MINUTE));
+  let day = daySlots.get(slot);
+  if (!day) daySlots.set(slot, (day = dayStart(etDateKey(ms))));
+  const { start, index } = day;
+  const hour = (ms - start) / (60 * MINUTE);
+  if (hour < 9.5) return (index + ((hour - 4) / 5.5) * 0.1) * DAY;
+  if (hour < 16) return (index + 0.1 + ((hour - 9.5) / 6.5) * 0.8) * DAY;
+  return (index + 0.9 + ((hour - 16) / 4) * 0.1) * DAY;
+}
+
 /** Today's session, as the market calendar states it. */
 export function sessionToday(now = Date.now()) {
   const date = todayKey(now);
