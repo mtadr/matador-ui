@@ -3,6 +3,8 @@
  * They follow today's date, so the panel is never empty. None of it is real:
  * no company here has said it reports on these days.
  */
+import { COMPANIES_BY_WEEKDAY } from '@/lib/kit/companies';
+import { marketDates } from '@/lib/kit/market-dates';
 import { addDays, isTradingDay, todayKey, weekday } from '@/lib/kit/clock';
 import type { EarningsCalendarDay, EarningsEvent, EarningsSession } from '@/types/earnings-events';
 import type { EconomicCalendarDay, EconomicEvent } from '@/types/economic-events';
@@ -27,17 +29,6 @@ const REPORTS: Report[][][] = [
   ],
 ];
 
-type Reporter = [symbol: string, name: string, time: 'bmo' | 'amc', eps: number, marketCap: number];
-
-/** Who reports on which trading day of the week. Names and sizes are rough; the dates and estimates are invented. */
-const REPORTERS: Reporter[][] = [
-  [['AMD', 'Advanced Micro Devices', 'amc', 0.92, 230e9]],
-  [['MSFT', 'Microsoft', 'amc', 3.1, 3200e9], ['TSLA', 'Tesla', 'amc', 0.58, 1050e9]],
-  [['META', 'Meta Platforms', 'amc', 5.4, 1450e9]],
-  [['AAPL', 'Apple', 'amc', 1.62, 3600e9]],
-  [['NVDA', 'NVIDIA', 'bmo', 0.81, 3700e9]],
-];
-
 const mondayOf = (day: string): string => addDays(day, -((weekday(day) + 6) % 7));
 
 /** The trading days of a week, by weekday (0 is Monday). */
@@ -59,29 +50,42 @@ export function economicCalendar(now = Date.now()): EconomicCalendarDay[] {
   }));
 }
 
-/** This week. `held` marks the companies the sample accounts own. */
+/** This week, or next week once this one has no trading days left. `held` marks the companies the sample accounts own. */
 export function earningsCalendar(held: Set<string>, now = Date.now()): EarningsCalendarDay[] {
-  const week = weekFrom(mondayOf(todayKey(now)));
+  const today = todayKey(now);
+  const thisWeek = weekFrom(mondayOf(today));
+  const week = thisWeek.some(({ date }) => date >= today) ? thisWeek : weekFrom(addDays(mondayOf(today), 7));
   return week.map(({ date, index }) => {
-    const data = REPORTERS[index].map(([symbol, name, time, epsEstimated, marketCap]): EarningsEvent => ({
-      symbol, name, date, time, eps: null, epsEstimated, revenue: null, revenueEstimated: null,
-      updatedFromDate: date, fiscalDateEnding: date, marketCap, key: true, ...(held.has(symbol) ? { focus: 'held' as const } : {}),
-    }));
+    const data = COMPANIES_BY_WEEKDAY[index].map(({ symbol, name, time, eps, capB }): EarningsEvent => ({
+      symbol, name, date, time, eps: null, epsEstimated: eps, revenue: null, revenueEstimated: null,
+      updatedFromDate: date, fiscalDateEnding: date, marketCap: capB * 1e9, key: capB >= 50, ...(held.has(symbol) ? { focus: 'held' as const } : {}),
+    })).sort((a, b) => (b.marketCap ?? 0) - (a.marketCap ?? 0));
     return { date, data, count: data.length, isCached: false };
   });
 }
 
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const monthDay = (day: string): string => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+const shortDate = (day: string): string => `${DAY_NAMES[weekday(day)]} ${monthDay(day)}`;
 
-/** The short list on top of the panel, taken from the two calendars so all three agree. */
+/** How far ahead the list looks, and how many of its lines may be economic reports. */
+const DAYS_AHEAD = 21;
+const REPORT_LINES = 3;
+const EVENT_LINES = 9;
+
+/** The list on top of the panel: market dates and conferences, with the biggest economic reports among them. */
 export function upcomingEvents(now = Date.now()) {
   const today = todayKey(now);
-  const reports = economicCalendar(now).flatMap((d) => d.data).filter((e) => e.impact === 'High' && e.date.slice(0, 10) >= today);
-  const tonight = earningsCalendar(new Set(), now).find((d) => d.date === today)?.data.filter((e) => e.time === 'amc') ?? [];
+  const week = mondayOf(today);
+  const reports = economicCalendar(now).flatMap((d) => d.data).filter((e) => e.impact === 'High' && e.date.slice(0, 10) >= today)
+    .slice(0, REPORT_LINES).map((e) => ({ day: e.date.slice(0, 10), line: `${shortDate(e.date.slice(0, 10))}: ${e.event} at ${e.date.slice(11, 16)} ET` }));
+  const others = marketDates(week, DAYS_AHEAD + 7).filter((d) => d.allWeek || d.day >= today).slice(0, EVENT_LINES)
+    .map((d) => ({ day: d.day, line: `${d.allWeek ? (d.day === week ? 'This week' : `Week of ${monthDay(d.day)}`) : shortDate(d.day)}: ${d.text}` }));
+  const tonight = earningsCalendar(new Set(), now).find((d) => d.date === today)?.data.filter((e) => e.time === 'amc' && e.key) ?? [];
   return {
     run_date: today,
     briefing: {
-      upcoming_events: reports.slice(0, 4).map((e) => `${DAY_NAMES[weekday(e.date.slice(0, 10))]} ${e.date.slice(11, 16)} ET: ${e.event}`),
+      upcoming_events: [...others, ...reports].sort((a, b) => a.day.localeCompare(b.day)).map((e) => e.line),
       earnings_tonight_risk: tonight.map((e) => e.symbol),
     },
   };

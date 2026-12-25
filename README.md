@@ -35,7 +35,8 @@ sends its makers anonymous usage counts from your terminal. To stop that, run
 2. **Portfolio.** Watch the trade move. Close it when you like.
 3. **Dashboard.** See your days on the calendar. Click a day to see its trades
    and write a note. Under Timeline, click **Replay** to watch a trade play back.
-   The Events panel lists made-up reports and earnings. **Live** is empty: the
+   The Events panel lists market dates, made-up reports and earnings. Drag the
+   slider to filter earnings by company size. **Live** is empty: the
    kit has only paper accounts.
 4. **Strategies.** Read, change, add or switch off a trading plan. The kit only
    saves the plan. It does not trade it.

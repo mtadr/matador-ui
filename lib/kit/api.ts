@@ -31,7 +31,7 @@ const optionalPrice = (v: unknown): number | null => (Number(v) > 0 ? Number(v) 
 
 function listed(raw: string | null): string {
   const symbol = (raw ?? '').trim().toUpperCase();
-  if (!LISTINGS[symbol]) throw new NotFound(`The sample market has no ${symbol || 'symbol'}. Try ${Object.keys(LISTINGS).join(', ')}.`);
+  if (!LISTINGS[symbol]) throw new NotFound(`The sample market has no ${symbol || 'symbol'}. Try SPY, AAPL or NVDA.`);
   return symbol;
 }
 

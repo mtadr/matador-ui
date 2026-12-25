@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { answer } from '@/lib/kit/api';
 import { Book, capitalOf, exitPrice, profitOf } from '@/lib/kit/book';
 import { DAY, addDays, etTime, isTradingDay, tradingDaysBefore } from '@/lib/kit/clock';
-import { earningsCalendar, economicCalendar } from '@/lib/kit/events';
+import { earningsCalendar, economicCalendar, upcomingEvents } from '@/lib/kit/events';
 import { optionLadder, stockPrice } from '@/lib/kit/market';
 import { SCRIPT } from '@/lib/kit/seed';
 
@@ -116,6 +116,30 @@ test('the events panel is never empty, and only names trading days', () => {
     const days = economicCalendar(now);
     assert.ok(days.length > 0 && earningsCalendar(new Set(), now).length > 0);
     assert.ok(days.every((d) => isTradingDay(d.date) && d.data.length > 0));
+  }
+});
+
+test('the size filter changes the earnings list on every day', () => {
+  for (const { date, data } of earningsCalendar(new Set(), Date.parse('2026-12-14T15:00:00Z'))) {
+    const counts = [10, 50, 100, 250, 500].map((floor) => data.filter((e) => (e.marketCap ?? 0) >= floor * 1e9).length);
+    assert.ok(counts.every((n, i) => n > 0 && (i === 0 || n < counts[i - 1])), `${date}: ${counts}`);
+  }
+});
+
+test('earnings names can be opened and priced', async () => {
+  const book = new Book(Date.parse('2026-12-16T15:00:00Z'));
+  for (const e of earningsCalendar(new Set(), Date.parse('2026-12-14T15:00:00Z')).flatMap((d) => d.data)) {
+    const { status } = await call(book, 'GET', `candles?symbol=${e.symbol}&interval=5m&days=1`);
+    assert.equal(status, 200, e.symbol);
+  }
+});
+
+test('upcoming events are mostly more than reports and earnings, all year', () => {
+  for (let i = 0; i < 365; i++) {
+    const now = Date.parse('2026-12-20T15:00:00Z') + i * DAY;
+    const lines = upcomingEvents(now).briefing.upcoming_events;
+    assert.ok(lines.length >= 8 && lines.length <= 12, `${new Date(now).toISOString()}: ${lines.length}`);
+    assert.equal(new Set(lines).size, lines.length);
   }
 });
 

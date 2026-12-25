@@ -1148,7 +1148,7 @@ export function UnifiedDashboard({ transactions, liquidity, transactionMode, onT
       style={isMobile ? { paddingBottom: 'calc(5rem + env(safe-area-inset-bottom))' } : undefined}
     >
       {/* Unified Header with Big Title and Date Picker */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
         <div className="flex items-center gap-3 sm:gap-4 min-w-0">
           <BigDateHeading dateKey={headerDateKey} />
 
@@ -1448,7 +1448,7 @@ export function UnifiedDashboard({ transactions, liquidity, transactionMode, onT
                     key={index}
                     className={`
                       ${getDayBoxClasses(day)}
-                      ${isMobile ? 'min-h-12 p-1 text-xs' : 'aspect-square w-full min-h-[124px] p-2 text-sm'}
+                      ${isMobile ? 'min-h-12 p-1 text-xs' : 'aspect-square w-full min-h-[132px] p-2 text-sm'}
                       min-w-0 overflow-hidden
                       rounded-[14px] cursor-pointer transition-colors
                       ${day.hasData ? 'hover:bg-hover' : ''}
@@ -1484,7 +1484,7 @@ export function UnifiedDashboard({ transactions, liquidity, transactionMode, onT
                       {/* Market Holiday Indicator */}
                       {dayHoliday && (
                         <div className="text-center flex-1 flex flex-col items-center justify-center gap-0.5">
-                          <span className={isMobile ? "text-lg" : "text-2xl"}>🏖️</span>
+                          {!day.hasData && <span className={isMobile ? "text-lg" : "text-2xl"}>🏖️</span>}
                           <div className="max-w-full truncate px-0.5 text-micro font-semibold leading-tight text-muted-foreground">
                             {isMobile ? dayHoliday.name.split(' ')[0] : dayHoliday.name.length > 20 ? dayHoliday.name.substring(0, 18) + '...' : dayHoliday.name}
                           </div>

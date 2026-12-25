@@ -3,6 +3,7 @@
  * exchange or data company. The same moment always gives the same price, so
  * charts, quotes and fills agree with each other.
  */
+import { COMPANIES_BY_WEEKDAY, strikeStepFor } from '@/lib/kit/companies';
 import { DAY, MINUTE, addDays, daysBetween, etTime, inSession, marketTime, isTradingDay, lastSessionMoment, todayKey, weekday } from '@/lib/kit/clock';
 import { hash01, seedOf, smoothNoise } from '@/lib/kit/random';
 import { roundToTick, tickFor } from '@/lib/priceTick';
@@ -16,6 +17,8 @@ interface Listing {
 }
 
 export const LISTINGS: Record<string, Listing> = {
+  ...Object.fromEntries(COMPANIES_BY_WEEKDAY.flat().map(({ symbol, level, vol }) => [symbol, { level, vol, strikeStep: strikeStepFor(level) }])),
+  // The symbols in the scripted trades.
   SPY: { level: 600, vol: 0.15, strikeStep: 1 },
   QQQ: { level: 520, vol: 0.2, strikeStep: 1 },
   AAPL: { level: 240, vol: 0.26, strikeStep: 2.5 },
