@@ -36,18 +36,24 @@ no email, and your address stays in your browser. Log out from the profile pictu
 
 1. **Trade.** Open Trade, search SPY and click a price. Click **Order**, then
    **Confirm**. Click **Spread** to trade two contracts as one.
-2. **Portfolio.** Watch the trade move. Close it when you like. An account with
-   no open trades, such as Dev, shows the empty panels.
+2. **Portfolio.** It starts empty. Your trade shows here and moves. Close it when
+   you like. To start with sample open trades, set `START_WITH_OPEN_TRADES` to
+   `true` in `lib/kit/seed.ts`.
 3. **Dashboard.** See your days on the calendar. Click a day to see its trades
    and write a note. Under Timeline, click **Replay** to watch a trade play back.
    The Events panel lists market dates, made-up reports and earnings. Drag the
    slider to filter earnings by company size. **Live** shows
    one made-up account that you can look at but not trade.
-4. **Strategies.** Read, change, add or switch off a trading plan. The kit only
-   saves the plan. It does not trade it.
+4. **Automation.** Five tabs: Signals, Channels, Strategies, Entry checks and
+   Watchdog. Add, change or switch off the sample ones. The kit only saves them.
+   They place no trades, and the webhook URLs lead nowhere.
 5. **Accounts.** Add a paper account, or move paper money in and out.
-6. **Flow.** Read a day of market posts and large trades. Every headline is made up.
-7. **The menus.** The profile picture opens Settings, Billing, Metrics, Docs and
+6. **Flow.** See the day's signals beside its market posts. Click a signal for its
+   chart, its order and each step. The signals match the sample trades. Every
+   headline is made up.
+7. **Components.** See every button, chip, form, dialog, empty state and chart on
+   one page. Each box names its file.
+8. **The menus.** The profile picture opens Settings, Billing, Metrics, Docs and
    Log out. The logo switches accounts; on a phone, use Account.
    Docs holds section names only, for you to fill in.
 
@@ -66,7 +72,7 @@ server. The kit answers those requests inside the browser.
 |---|---|
 | `app/` | One folder per screen, and the design system in `globals.css` |
 | `components/` | The screens' parts. `components/ui/` holds the basic blocks |
-| `components/kit/` | The login page's form, the menus, Settings, Flow, live holdings, the account switcher and the bell with the sample-data note |
+| `components/kit/` | The login page's form, the menus, Settings, Flow, the Automation tabs, the Components page, live holdings, the account switcher and the bell with the sample-data note |
 | `hooks/`, `lib/`, `utils/` | What the screens share: dates, money, spread math |
 | `lib/kit/` | The sample data and the made-up market |
 

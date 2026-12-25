@@ -1,4 +1,5 @@
 /** The made-up member: accounts, strategies, and thirty scripted trading days. */
+import type { SampleChannel } from '@/lib/kit/automation-api';
 import type { StrategyRow } from '@/lib/strategyForm';
 import type { OptionKind } from '@/lib/kit/market';
 
@@ -142,6 +143,12 @@ export const BIG_MONTH = [
   { account: LIVE, tradesPerDay: 2, dollarsPerTrade: 1_000 },
 ];
 
+/**
+ * False: Portfolio opens on its empty panels, and fills when you place a trade.
+ * True: the kit starts with seven open trades and one waiting order.
+ */
+export const START_WITH_OPEN_TRADES = false;
+
 /** The week-review note goes on the last Friday (or last day of a short week) that has no other note. */
 export const WEEK_REVIEW = NOTES.week;
 
@@ -164,9 +171,13 @@ const strategy = (id: number, name: string, fields: Partial<StrategyRow>): Strat
   created_at: '2026-01-05T15:00:00Z', updated_at: '2026-01-05T15:00:00Z', ...fields,
 });
 
-export const CHANNELS = [
-  { code: 'demo-breakout', name: 'Morning breakout', account_number: MAIN },
-  { code: 'demo-pullback', name: 'Pullback alerts', account_number: DEV },
+const channel = (id: number, code: string, name: string, account_number: string): SampleChannel => (
+  { id, code, name, account_number, is_active: true, allow_live: false, announce: true, keyVersion: 1, created_at: '2026-01-05T15:00:00Z' }
+);
+
+export const CHANNELS: SampleChannel[] = [
+  channel(1, 'demo-breakout', 'Morning breakout', MAIN),
+  channel(2, 'demo-pullback', 'Pullback alerts', DEV),
 ];
 
 export const STRATEGIES: StrategyRow[] = [

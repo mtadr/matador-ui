@@ -1,5 +1,5 @@
-import { FlowView } from '@/components/kit/flow-view';
+import { FlowPage } from '@/components/kit/flow-page';
 
-export default function FlowPage() {
-  return <FlowView />;
+export default function Page() {
+  return <FlowPage />;
 }

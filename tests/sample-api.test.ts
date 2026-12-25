@@ -9,6 +9,7 @@ import { FLOW_CHANNELS, flowFeed } from '@/lib/kit/flow';
 import { optionLadder, stockPrice } from '@/lib/kit/market';
 import { LIVE, LIVE_SCRIPT, SCRIPT } from '@/lib/kit/seed';
 import { redeemLink, requestLink } from '@/lib/kit/session';
+import { sampleTrades, type FlowSignal } from '@/lib/kit/signals';
 
 const MAIN = 'PAPER-DEMO-01';
 
@@ -94,7 +95,7 @@ test('the day-by-day story mixes wins and losses', () => {
 test('the sample book builds, stays modest and adds up on any date', () => {
   for (let i = 0; i < 12; i++) {
     const now = Date.parse('2027-01-01T15:00:00Z') + i * 31.3 * DAY;
-    const book = new Book(now);
+    const book = new Book(now, true);
     assert.equal(book.positions.length, 7);
     for (const p of book.positions) {
       const gain = profitOf(p, exitPrice(p.legs, now)) / capitalOf(p.legs, p.openPrice, p.quantity);
@@ -194,7 +195,7 @@ test('a sign-in link works once, for 15 minutes, and signing out ends the sessio
 });
 
 test('live and paper money stay apart, and the live account only shows its numbers', async () => {
-  const book = new Book();
+  const book = new Book(undefined, true);
   const ids = async (mode: string) => (await call(book, 'GET', `transactions?mode=${mode}`)).body.data.items.map((t: { id: string }) => t.id);
   const [all, live, paper] = [await ids('all'), await ids('live'), await ids('paper')];
   assert.ok(live.length > 20 && paper.length > 60);
@@ -250,4 +251,61 @@ test('the feed has every channel, only past posts, and steps by trading day', ()
   assert.equal(half.next, '2026-12-28');
   assert.ok(half.messages.every((m) => Date.parse(m.posted_at) < etTime('2026-12-24', '13:06')));
   assert.ok(half.messages.filter((m) => m.channel !== 'newsroom').every((m) => Date.parse(m.posted_at) < etTime('2026-12-24', '13:00')));
+});
+
+test('the kit starts with no open trades, so Portfolio shows its empty panels', async () => {
+  const book = new Book();
+  for (const kind of ['live', 'paper']) assert.deepEqual((await call(book, 'GET', `paper-accounts/holdings?kind=${kind}`)).body.holdings, []);
+  assert.deepEqual((await call(book, 'GET', 'paper-accounts/working-orders')).body.ordersByAccount, {});
+});
+
+test('signals agree with the sample trades', async () => {
+  const book = new Book();
+  const trades = sampleTrades(book);
+  assert.ok(trades.length > 20);
+  const last = trades.reduce((a, b) => (a.close.at > b.close.at ? a : b));
+  const { body } = await call(book, 'GET', `flow/signals?date=${todayKey(last.close.at)}`);
+  const exit = body.signals.find((s: FlowSignal) => s.event === 'exit' && s.order?.symbol === last.close.symbol);
+  assert.equal(exit.order.pnl, last.pnl);
+  const entryDay = await call(book, 'GET', `flow/signals?date=${exit.related.date}`);
+  assert.ok(entryDay.body.signals.some((s: FlowSignal) => s.id === exit.related.id && s.event === 'entry'));
+  const ids = body.signals.map((s: FlowSignal) => s.id);
+  assert.equal(new Set(ids).size, ids.length);
+  assert.ok(body.signals.some((s: FlowSignal) => s.skip && s.order === null));
+  // Every signal comes from a trade the dashboard shows, or was skipped.
+  for (const s of body.signals as FlowSignal[]) assert.ok(s.skip || book.transactions.some((t) => t.symbol === s.order!.symbol));
+});
+
+test('the Automation page can add, switch and delete', async () => {
+  const book = new Book();
+  assert.equal((await call(book, 'POST', 'signals', { name: 'Mine', symbols: 'spy qqq', style: 'Trend' })).status, 200);
+  assert.notEqual((await call(book, 'POST', 'signals', { name: 'Bad', symbols: 'NOPE' })).status, 200);
+  await call(book, 'PATCH', 'signals/2', { mode: 'live', enabled: true });
+  const { signals } = (await call(book, 'GET', 'signals?range=90d')).body;
+  assert.equal(signals.length, 4);
+  assert.equal(signals[1].legs.live.enabled, true);
+  assert.ok(signals[0].results.paper.closed > 0);
+
+  for (const area of ['watchdog', 'checks']) {
+    const before = (await call(book, 'GET', `rules/${area}`)).body;
+    assert.ok(before.rules.length > 0 && before.history.length > 0);
+    const kind = area === 'checks' ? 'spread' : 'stop';
+    assert.equal((await call(book, 'POST', `rules/${area}`, { name: 'Mine', kind, value: 5 })).status, 200);
+    const mine = (await call(book, 'GET', `rules/${area}`)).body.rules.at(-1);
+    await call(book, 'DELETE', `rules/${mine.id}`);
+    assert.equal((await call(book, 'GET', `rules/${area}`)).body.rules.length, before.rules.length);
+  }
+});
+
+test('a channel can be added, edited and given strategies', async () => {
+  const book = new Book();
+  const strategy = book.strategies[0].id;
+  const made = await call(book, 'POST', 'channels', { name: 'My alerts', account_number: MAIN, strategy_ids: [strategy] });
+  assert.equal(made.body.channel.code, 'demo-my-alerts');
+  assert.ok(book.strategies[0].channel_match?.includes('demo-my-alerts'));
+  const turned = await call(book, 'PATCH', 'channels/demo-my-alerts', { rotate_secret: true });
+  assert.notEqual(turned.body.channel.webhook_secret, made.body.channel.webhook_secret);
+  await call(book, 'PATCH', 'channels/demo-my-alerts', { toggle_active: true });
+  const { channels } = (await call(book, 'GET', 'channels')).body;
+  assert.equal(channels.find((c: { code: string }) => c.code === 'demo-my-alerts').is_active, false);
 });

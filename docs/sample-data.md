@@ -16,6 +16,9 @@ nothing is sent anywhere.
 | `companies.ts` | 55 real companies, 11 per weekday, with rough sizes and made-up prices and estimates |
 | `market-dates.ts` | Options expirations, Treasury auctions, Fed speakers, conferences and holidays, each at its usual time of year, with a line on why it matters |
 | `flow.ts` | The Flow page: general desk lines, plus trades and moves taken from the sample prices |
+| `signals.ts` | The signals in Flow and Automation. Each sample trade gets an entry and an exit signal, and every day has a few skipped ones |
+| `rules.ts` | The Entry checks and Watchdog rules, their histories and the market mood gauge |
+| `automation-api.ts` | Saves changes to channels, signals and rules |
 | `clock.ts` | New York time, trading days, session hours |
 | `seed.ts` | What the kit starts with. Change this file to tell your own story |
 | `views.ts` | Turns the book into the shapes the screens read |
@@ -31,9 +34,11 @@ nothing is sent anywhere.
   `seed.ts`). It moves with the calendar: in December it is November. About one
   trade in five still loses. Set it to `[]` to leave it out.
 - Nine journal notes. The trades on those days match the notes.
-- Seven open trades: five single options (two of them live), one debit spread, one credit spread.
-- One order that waits for its price.
-- Five trading strategies.
+- No open trades and no waiting orders, so Portfolio shows its empty panels. Set
+  `START_WITH_OPEN_TRADES` to `true` in `seed.ts` to start with seven open trades
+  (two of them live) and one order that waits for its price.
+- Five trading strategies, two channels, three signals and ten rules. They fill
+  the Automation page and place no trades.
 
 ## The rules
 

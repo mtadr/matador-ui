@@ -3,14 +3,15 @@
  * made-up market, inside the browser. To use a real backend, serve the same
  * paths and drop `installSampleApi()` from components/kit/app-root.tsx.
  */
+import { channelFields, changeRule, createRule, createSignal, deleteRule, listRules, listSignals, saveChannel, switchSignal } from '@/lib/kit/automation-api';
 import { Book, BookError, contractOf, spreadOf, type Leg, type Order, type Position } from '@/lib/kit/book';
 import { DAY, MINUTE, etTime, sessionToday, todayKey } from '@/lib/kit/clock';
 import { dailyBriefing } from '@/lib/kit/briefing';
 import { earningsCalendar, publishedReports } from '@/lib/kit/events';
 import { flowFeed } from '@/lib/kit/flow';
 import { LISTINGS, candles, optionHistory, optionLadder, optionQuote, priceLevels, stockPrice } from '@/lib/kit/market';
-import { CHANNELS } from '@/lib/kit/seed';
 import { readSession, redeemLink, requestLink, signOut } from '@/lib/kit/session';
+import { flowSignals } from '@/lib/kit/signals';
 import { accountsInView, balanceHistory, holdingRow, openRow, orderRow, quoteRow, sum, type Lens } from '@/lib/kit/views';
 import { getAllMarketHolidays } from '@/lib/marketHours';
 import type { StrategyRow } from '@/lib/strategyForm';
@@ -45,14 +46,14 @@ function listed(raw: string | null): string {
 /** Previews waiting to be placed, by id. */
 const previews = new Map<string, { account: string; side: 'buy' | 'sell'; legs: Leg[] }>();
 
-function accountFrom(body: Body): string {
-  const channel = CHANNELS.find((c) => c.code === body.channel_code);
+function accountFrom(book: Book, body: Body): string {
+  const channel = book.channels.find((c) => c.code === body.channel_code);
   return channel?.account_number ?? (text(body.channel_code).replace(/^account:/, '') || text(body.account_number));
 }
 
 const preview: Handler = ({ book, body }) => {
   const intent = body.intent as Body;
-  const account = book.paperAccount(accountFrom(body)).number;
+  const account = book.paperAccount(accountFrom(book, body)).number;
   const symbols = Array.isArray(intent.leg_occ_symbols) ? intent.leg_occ_symbols.map(String) : [text(intent.occ_symbol)];
   const contracts = symbols.map(contractOf);
   if (contracts.some((c) => c.expiration <= todayKey())) throw new BookError('Same-day contracts are off: pick an expiration at least 1 day out.');
@@ -239,13 +240,13 @@ const channelList: Handler = ({ book }) => {
   return {
     success: true,
     channels: [
-      ...CHANNELS.map((c) => channel(c.code, c.name, c.account_number, 'webhook')),
-      ...paperAccounts(book).map((a) => channel(`account:${a.number}`, a.nickname, a.number, 'account')),
+      ...book.channels.map((c) => ({ ...channel(c.code, c.name, c.account_number, 'webhook'), ...channelFields(c) })),
+      ...paperAccounts(book).map((a, i) => ({ ...channel(`account:${a.number}`, a.nickname, a.number, 'account'), id: -1 - i, announce: true })),
     ],
     // Orders go to paper accounts only.
     accounts: paperAccounts(book).map((a) => ({
       account_number: a.number, nickname: a.nickname, account_kind: 'paper', horizon: a.horizon, is_default: a.isDefault,
-      channel_codes: CHANNELS.filter((c) => c.account_number === a.number).map((c) => c.code),
+      channel_codes: book.channels.filter((c) => c.account_number === a.number).map((c) => c.code),
     })),
   };
 };
@@ -360,6 +361,16 @@ const ROUTES: Array<[method: string, path: RegExp, handler: Handler]> = [
   ['PATCH', /^settings\/account$/, ({ book, body }) => { book.accounts.forEach((a) => { a.isDefault = a.number === body.accountNumber; }); return { success: true }; }],
   ['GET', /^channels$/, channelList],
   ['POST', /^channels\/account$/, ({ book, body }) => ({ channel: { code: `account:${text(body.account_number)}`, name: book.account(text(body.account_number)).nickname } })],
+  ['POST', /^channels$/, ({ book, body }) => saveChannel(book, undefined, body)],
+  ['PATCH', /^channels\/([^/]+)$/, ({ book, body, parts }) => saveChannel(book, parts[0], body)],
+  ['GET', /^flow\/signals$/, ({ book, query }) => ({ signals: flowSignals(book, query.get('date')) })],
+  ['GET', /^signals$/, ({ book, query }) => listSignals(book, query.get('range'))],
+  ['POST', /^signals$/, ({ book, body }) => createSignal(book, body)],
+  ['PATCH', /^signals\/(\d+)$/, ({ book, body, parts }) => switchSignal(book, Number(parts[0]), body)],
+  ['GET', /^rules\/(watchdog|checks)$/, ({ book, parts }) => listRules(book, parts[0])],
+  ['POST', /^rules\/(watchdog|checks)$/, ({ book, body, parts }) => createRule(book, parts[0], body)],
+  ['PATCH', /^rules\/(\d+)$/, ({ book, body, parts }) => changeRule(book, Number(parts[0]), body)],
+  ['DELETE', /^rules\/(\d+)$/, ({ book, parts }) => deleteRule(book, Number(parts[0]))],
   ['GET', /^strategies$/, ({ book }) => ({ success: true, strategies: book.strategies })],
   ['POST', /^strategies$/, saveStrategy],
   ['PATCH', /^strategies\/(\d+)$/, saveStrategy],

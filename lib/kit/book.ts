@@ -7,8 +7,10 @@ import { comboBook } from '@/lib/kit/combo';
 import {
   LISTINGS, contractSymbol, expirations, nearestStrike, optionQuote, parseContract, stockPrice, type Contract, type OptionKind,
 } from '@/lib/kit/market';
-import { ACCOUNTS, BIG_MONTH, CLOSED_SPREADS, LIVE, LIVE_SCRIPT, MAIN, SCRIPT, SPREADS, STRATEGIES, WEEK_REVIEW, type Account, type ScriptedNote, type ScriptedTrade } from '@/lib/kit/seed';
+import { ACCOUNTS, BIG_MONTH, CHANNELS, CLOSED_SPREADS, LIVE, LIVE_SCRIPT, MAIN, SCRIPT, SPREADS, START_WITH_OPEN_TRADES, STRATEGIES, WEEK_REVIEW, type Account, type ScriptedNote, type ScriptedTrade } from '@/lib/kit/seed';
 import { hash01, seedOf } from '@/lib/kit/random';
+import { RULES } from '@/lib/kit/rules';
+import { SIGNALS } from '@/lib/kit/signals';
 import { roundToTick } from '@/lib/priceTick';
 import { classifyVertical, type VerticalShape } from '@/lib/spreadMath';
 import { structureSymbol } from '@/lib/spreadDisplay';
@@ -127,6 +129,11 @@ export class Book {
   transactions: TransactionRow[] = [];
   notes: JournalNote[] = [];
   strategies: StrategyRow[] = structuredClone(STRATEGIES);
+  channels = structuredClone(CHANNELS);
+  signals = structuredClone(SIGNALS);
+  rules = structuredClone(RULES);
+  /** How many of the transactions came with the sample; the rest are the visitor's. */
+  readonly historyLength: number;
   /** The account the screens look at, or 'all'. */
   scope = 'all';
   peakToday: Record<string, number> = {};
@@ -136,7 +143,7 @@ export class Book {
   /** The legs behind each name in the transaction list, so a past trade can be priced again. */
   private traded = new Map<string, Leg[]>();
 
-  constructor(now = Date.now()) {
+  constructor(now = Date.now(), withOpenTrades = START_WITH_OPEN_TRADES) {
     const days = tradingDaysBefore(todayKey(now), SCRIPT.length);
     const lastMonth = lastFullMonth(todayKey(now));
     const start = [days[0], lastMonth[0]].sort()[0];
@@ -144,8 +151,11 @@ export class Book {
     this.seedHistory(days);
     // The days with a note keep only the trades the note is about.
     this.seedBigMonth(lastMonth.filter((d) => !SCRIPT[days.indexOf(d)]?.note));
-    this.seedOpenPositions(days, now);
-    this.seedRestingOrder(now);
+    if (withOpenTrades) {
+      this.seedOpenPositions(days, now);
+      this.seedRestingOrder(now);
+    }
+    this.historyLength = this.transactions.length;
     this.sortLedger();
     this.trackPeak();
   }

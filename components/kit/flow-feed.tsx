@@ -1,13 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import { Activity, BellRing, Calendar, ChevronLeft, ChevronRight, Coffee, Newspaper, TrendingUp, type LucideIcon } from 'lucide-react';
+import { useState } from 'react';
+import { Activity, BellRing, ChevronLeft, Coffee, Newspaper, TrendingUp, type LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { isAbortError, useAbortableFetch } from '@/hooks/useAbortableFetch';
 import { FLOW_CHANNELS, type FlowChannel, type FlowMessage, type flowFeed } from '@/lib/kit/flow';
 import { cn } from '@/lib/utils';
 
-type Feed = ReturnType<typeof flowFeed>;
+export type Feed = ReturnType<typeof flowFeed>;
 type Filter = 'all' | FlowChannel;
 
 const CHANNELS: Record<FlowChannel, { label: string; icon: LucideIcon; tint: string }> = {
@@ -17,24 +16,10 @@ const CHANNELS: Record<FlowChannel, { label: string; icon: LucideIcon; tint: str
   alerts: { label: 'Alerts', icon: BellRing, tint: 'bg-[rgba(234,179,8,0.12)] text-accent-amber' },
 };
 
-const REFRESH_MS = 30_000;
-
 const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' });
 
 /** Text with **bold** parts. */
 const rich = (text: string) => text.split('**').map((part, i) => (i % 2 ? <strong key={i} className="font-semibold text-foreground">{part}</strong> : part));
-
-function DateLabel({ date }: { date: string }) {
-  const part = (options: Intl.DateTimeFormatOptions) => new Date(`${date}T12:00:00Z`).toLocaleDateString('en-US', { ...options, timeZone: 'UTC' }).toUpperCase();
-  return (
-    <span>
-      <span className="font-100">{part({ weekday: 'short' })} </span>
-      <span className="font-900">{part({ day: 'numeric' })}</span>
-      <span className="font-500"> {part({ month: 'short' })} </span>
-      <span className="font-100">{part({ year: 'numeric' })}</span>
-    </span>
-  );
-}
 
 function FilterPill({ active, label, count, tint, onClick }: { active: boolean; label: string; count: number; tint: string; onClick: () => void }) {
   return (
@@ -80,84 +65,24 @@ function MessageRow({ message, showChannel }: { message: FlowMessage; showChanne
   );
 }
 
-function NavButton({ label, icon: Icon, onClick, disabled }: { label: string; icon: LucideIcon; onClick: () => void; disabled: boolean }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      title={label}
-      aria-label={label}
-      className="flex h-10 w-10 items-center justify-center rounded-full bg-hover text-muted-foreground transition-colors hover:bg-chip hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
-    >
-      <Icon className="h-4 w-4" />
-    </button>
-  );
-}
-
-export function FlowView() {
-  /** The day picked, or null for the latest. */
-  const [day, setDay] = useState<string | null>(null);
+/** The day's news and large trades: the right side of the Flow page. */
+export function FlowFeed({ feed, onPreviousDay }: { feed: Feed; onPreviousDay: () => void }) {
   const [filter, setFilter] = useState<Filter>('all');
-  const [feed, setFeed] = useState<Feed | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const { abortableFetch } = useAbortableFetch();
-
-  const load = useCallback(async () => {
-    try {
-      const res = await abortableFetch(`/api/flow${day ? `?date=${day}` : ''}`, { key: 'flow' });
-      if (!res.ok) throw new Error('The feed did not load. Try again.');
-      setFeed(await res.json());
-      setError(null);
-    } catch (err) {
-      if (!isAbortError(err)) setError((err as Error).message);
-    }
-  }, [abortableFetch, day]);
-
-  useEffect(() => {
-    void load();
-    const timer = setInterval(load, REFRESH_MS);
-    return () => clearInterval(timer);
-  }, [load]);
-
-  if (error && !feed) return <p className="p-6 text-destructive">{error}</p>;
-  if (!feed) return <p className="p-6 text-muted-foreground">Loading feed…</p>;
-
-  const isLatest = feed.next === null;
   const shown = feed.messages.filter((m) => filter === 'all' || m.channel === filter);
-  const goBack = () => {
-    setDay(feed.previous);
-    window.scrollTo({ top: 0 });
-  };
   return (
-    <div className="w-full space-y-6 p-4 md:p-6">
-      <div>
-        <div className="flex flex-wrap items-center gap-4">
-          <h1 className="flex flex-wrap items-center gap-3 text-4xl tracking-tighter text-foreground lg:text-5xl">
-            <Coffee className="h-10 w-10 shrink-0 text-primary lg:h-12 lg:w-12" aria-hidden="true" />
-            <span className="font-500">Flow</span>
-            <span className="font-100 text-card-sub">for</span>
-            <DateLabel date={feed.date} />
-          </h1>
-          <div className="flex items-center gap-2">
-            <NavButton label="Previous day" icon={ChevronLeft} onClick={goBack} disabled={false} />
-            <NavButton label="Jump to latest" icon={Calendar} onClick={() => setDay(null)} disabled={isLatest} />
-            <NavButton label="Next day" icon={ChevronRight} onClick={() => setDay(feed.next)} disabled={isLatest} />
-          </div>
-        </div>
-        <p className="mt-2 text-muted-foreground">Market news and large trades, grouped by day. Sample headlines: every one is made up.</p>
-      </div>
+    <div className="space-y-3 px-3 py-4 md:px-6">
       <div className="flex flex-wrap items-center gap-1.5">
         <FilterPill active={filter === 'all'} label="All" count={feed.messages.length} tint="bg-chip text-foreground" onClick={() => setFilter('all')} />
         {FLOW_CHANNELS.map((c) => (
           <FilterPill key={c} active={filter === c} label={CHANNELS[c].label} count={feed.counts[c]} tint={CHANNELS[c].tint} onClick={() => setFilter(c)} />
         ))}
       </div>
-      <ul className="max-w-2xl">{shown.map((m) => <MessageRow key={m.id} message={m} showChannel={filter === 'all'} />)}</ul>
-      <div className="flex max-w-2xl flex-col items-center gap-3 py-10">
+      <p className="px-2 text-xs text-card-sub">Sample headlines: every one is made up.</p>
+      <ul className="max-w-3xl">{shown.map((m) => <MessageRow key={m.id} message={m} showChannel={filter === 'all'} />)}</ul>
+      <div className="flex max-w-3xl flex-col items-center gap-3 py-10">
         <Coffee className="h-8 w-8 text-muted-foreground/40" aria-hidden="true" />
         <p className="text-xs text-card-sub">{shown.length ? "That's everything for this day." : 'Nothing here yet today.'}</p>
-        <Button variant="secondary" size="sm" onClick={goBack} className="min-h-10 rounded-[10px] text-xs"><ChevronLeft className="mr-1 h-3.5 w-3.5" />Previous day</Button>
+        <Button variant="secondary" size="sm" onClick={onPreviousDay} className="min-h-10 rounded-[10px] text-xs"><ChevronLeft className="mr-1 h-3.5 w-3.5" />Previous day</Button>
       </div>
     </div>
   );

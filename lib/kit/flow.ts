@@ -142,6 +142,11 @@ function alerts(day: string, seed: number): Post[] {
   });
 }
 
+/** How far a stock has moved on `day`, in percent, from the close before to now or that day's bell. */
+export function moveSinceClose(symbol: string, day: string, now = Date.now()): number {
+  return moveOf(symbol, bell(tradingDaysBefore(day, 1)[0]) - 1, Math.min(now, bell(day)));
+}
+
 const cache = new Map<string, FlowMessage[]>();
 
 /** One trading day of the feed, newest first. */
