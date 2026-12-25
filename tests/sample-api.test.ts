@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import { answer } from '@/lib/kit/api';
 import { Book, capitalOf, exitPrice, profitOf } from '@/lib/kit/book';
 import { DAY, addDays, etTime, isTradingDay, tradingDaysBefore } from '@/lib/kit/clock';
-import { earningsCalendar, economicCalendar, upcomingEvents } from '@/lib/kit/events';
+import { dailyBriefing } from '@/lib/kit/briefing';
+import { earningsCalendar, economicCalendar, publishedReports, upcomingEvents } from '@/lib/kit/events';
 import { optionLadder, stockPrice } from '@/lib/kit/market';
 import { SCRIPT } from '@/lib/kit/seed';
 
@@ -138,9 +139,20 @@ test('upcoming events are mostly more than reports and earnings, all year', () =
   for (let i = 0; i < 365; i++) {
     const now = Date.parse('2026-12-20T15:00:00Z') + i * DAY;
     const lines = upcomingEvents(now).briefing.upcoming_events;
-    assert.ok(lines.length >= 8 && lines.length <= 12, `${new Date(now).toISOString()}: ${lines.length}`);
+    assert.ok(lines.length >= 7 && lines.length <= 10, `${new Date(now).toISOString()}: ${lines.length}`);
     assert.equal(new Set(lines).size, lines.length);
+    assert.equal(lines.filter((l) => l.startsWith('ONGOING')).length, 1);
+    assert.ok(lines.every((l) => l.length < 420 && l.endsWith('.')), lines.join('\n'));
   }
+});
+
+test('the briefing agrees with the sample prices, and next week waits for the weekend', () => {
+  const friday = Date.parse('2026-12-18T15:00:00Z');
+  const row = dailyBriefing(friday);
+  assert.match(row.market_context ?? '', new RegExp(`\\$${stockPrice('SPY', etTime('2026-12-17', '16:00')).toFixed(2)}`));
+  assert.ok(row.briefing?.sector_rotation?.includes('INFLOWS') && row.briefing.risk_flags?.length);
+  assert.ok(publishedReports(friday).every((d) => d.date < '2026-12-21'));
+  assert.ok(publishedReports(friday + DAY).some((d) => d.date >= '2026-12-21'));
 });
 
 test('the replay quotes meet the price each sample trade closed at', () => {

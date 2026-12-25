@@ -4,8 +4,8 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme {
-  --font-sans: 'Instrument Sans', system-ui, sans-serif;
-  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --font-sans: system-ui, sans-serif;
+  --font-mono: ui-monospace, monospace;
 
   --color-background: #101117;
   --color-foreground: #e8ecef;
@@ -138,7 +138,7 @@
 }
 
 .font-inter {
-  font-family: 'Instrument Sans', system-ui, sans-serif;
+  font-family: system-ui, sans-serif;
 }
 
 /* Custom font weights for precise control */
@@ -162,7 +162,7 @@ body {
      rely on their own `bg-background` box (loading screens, app shell) can
      never reveal the unpainted canvas as a second, mismatched shade. */
   background-color: #101117;
-  font-family: 'Instrument Sans', system-ui, sans-serif;
+  font-family: system-ui, sans-serif;
 }
 
 /* `overflow-x: hidden` forces the other axis to compute to `auto`, which makes

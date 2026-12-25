@@ -1,6 +1,7 @@
 "use client"
 
 import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { format, parseISO } from 'date-fns';
 import { isAbortError, useAbortableFetch } from '@/hooks/useAbortableFetch';
 
@@ -73,6 +74,12 @@ export function ResearchUpcomingEvents() {
           <span className="text-[15px] font-bold text-foreground">Upcoming events</span>
           <span className="text-[11.5px] text-card-sub">Research · {formatRunDate(row.run_date)}</span>
         </div>
+        <Link
+          href="/research"
+          className="text-[11px] font-semibold text-accent-purple hover:text-foreground transition-colors shrink-0"
+        >
+          Open briefing
+        </Link>
       </div>
 
       {events.length > 0 && (

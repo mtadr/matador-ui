@@ -9,7 +9,7 @@ import { AccountPopover, useAccountSwitcher } from '@/components/kit/account-pop
 import logo from '@/components/kit/logo.png';
 import { NAV, isActivePath } from '@/components/kit/nav';
 import profile from '@/components/kit/profile.png';
-import { SampleDataLabel } from '@/components/kit/sample-data-label';
+import { NotificationBell } from '@/components/kit/notification-bell';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useOnScreenKeyboard } from '@/hooks/useOnScreenKeyboard';
 import { cn } from '@/lib/utils';
@@ -26,7 +26,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="app-shell min-h-screen flex w-full">
       <LeftRail />
       <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col md:block">
-        <SampleDataLabel />
         <main ref={mainRef} className="app-shell-main w-full">{children}</main>
       </div>
       <BottomNav />
@@ -64,10 +63,11 @@ const LeftRail = observer(function LeftRail() {
           </Tooltip>
         ))}
       </nav>
-      <div className="flex h-16 items-center justify-center">
-        <button type="button" onClick={() => setOpen((v) => !v)} className="relative h-10 w-10" aria-label="Switch account">
-          <Image src={profile} alt="" width={40} height={40} className="rounded-full" unoptimized />
-          <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-sidebar" style={{ background: color }} />
+      <div className="flex flex-col items-center gap-2 pb-3">
+        <NotificationBell direction="right" />
+        <button type="button" onClick={() => setOpen((v) => !v)} className="relative h-11 w-11" aria-label="Switch account">
+          <Image src={profile} alt="" width={44} height={44} className="rounded-[22%]" unoptimized />
+          <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-sidebar" style={{ background: color }} />
         </button>
         {open && <AccountPopover onClose={() => setOpen(false)} direction="right" />}
       </div>
@@ -80,9 +80,9 @@ const BottomNav = observer(function BottomNav() {
   const { open, setOpen, color } = useAccountSwitcher();
   const keyboardOpen = useOnScreenKeyboard();
   if (keyboardOpen) return null;
-  const item = 'flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl py-2 text-[10px] font-medium';
+  const item = 'flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl py-2 text-[10px] font-medium tracking-tight';
   return (
-    <nav className="mobile-nav md:hidden flex shrink-0 items-stretch gap-0.5 bg-sidebar px-1.5 pt-1.5" aria-label="Main">
+    <nav className="mobile-nav md:hidden flex shrink-0 items-stretch bg-sidebar px-1 pt-1.5" aria-label="Main">
       {NAV.map(({ title, url, icon: Icon }) => (
         <Link
           key={url}
@@ -94,9 +94,10 @@ const BottomNav = observer(function BottomNav() {
           <span className="max-w-full truncate">{title}</span>
         </Link>
       ))}
+      <NotificationBell direction="up" />
       <button type="button" onClick={() => setOpen((v) => !v)} className={cn(item, 'text-muted-foreground')} aria-label="Switch account">
         <span className="relative">
-          <Image src={profile} alt="" width={24} height={24} className="-my-0.5 rounded-full" unoptimized />
+          <Image src={profile} alt="" width={24} height={24} className="-my-0.5 rounded-[22%]" unoptimized />
           <span className="absolute -bottom-0.5 -right-1 h-2 w-2 rounded-full" style={{ background: color }} />
         </span>
         <span>Switch</span>

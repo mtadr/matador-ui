@@ -5,7 +5,6 @@ import { TradingStrategySidebar } from '@/components/trading-strategy-sidebar';
 import { useBodyScrollLock } from '@/components/full-page-view';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { Button } from '@/components/ui/button';
-import { SampleDataLabel } from '@/components/kit/sample-data-label';
 import { SegmentedToggle } from '@/components/ui/segmented-toggle';
 import { Plus, ChevronLeft } from 'lucide-react';
 import { toast } from 'sonner';
@@ -229,7 +228,6 @@ export function TradingStrategiesSection() {
           {/* Mobile Full Page */}
           <div className="md:hidden fixed inset-0 z-50 bg-popover">
             <div className="flex flex-col h-full">
-              <SampleDataLabel />
               <div className="p-3 shrink-0 bg-popover">
                 <div className="flex items-center justify-between">
                   <Button

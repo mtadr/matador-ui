@@ -508,7 +508,7 @@ function TradePage() {
   }
 
   return (
-    <div className="flex h-[calc(100dvh-2rem)] w-full overflow-hidden">
+    <div className="flex h-[calc(100dvh)] w-full overflow-hidden">
       {drawerOpen && <aside className="w-[280px] shrink-0 bg-panel pt-5">{drawer}</aside>}
       <section className="flex min-w-0 flex-1 flex-col overflow-hidden">
         {selectedSymbol || openOcc ? (

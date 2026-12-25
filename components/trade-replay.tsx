@@ -17,7 +17,6 @@ import {
   type UTCTimestamp,
 } from "lightweight-charts";
 import { Loader2, Pause, Play, RotateCcw, SkipBack, SkipForward, X } from "lucide-react";
-import { SampleDataLabel } from "@/components/kit/sample-data-label";
 import { cn } from "@/lib/utils";
 import { cachedGetJson } from "@/lib/httpCache";
 import {
@@ -673,7 +672,6 @@ export function TradeReplay({
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-background/95 backdrop-blur-sm">
-      <SampleDataLabel />
       <div className="flex items-center justify-between gap-3 px-4 py-3">
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 min-w-0">
           <h2 className="text-lg font-bold tracking-tight truncate">{symbol}</h2>

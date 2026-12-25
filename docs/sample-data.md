@@ -12,8 +12,9 @@ nothing is sent anywhere.
 | `book.ts` | Accounts, cash, open trades, waiting orders, notes. Opens and closes trades |
 | `market.ts` | Stock prices, option prices, chart bars |
 | `events.ts` | The Events panel: made-up economic reports, the earnings week, the upcoming list |
+| `briefing.ts` | The page behind "Open briefing", written from the sample prices |
 | `companies.ts` | 55 real companies, 11 per weekday, with rough sizes and made-up prices and estimates |
-| `market-dates.ts` | Options expirations, Treasury auctions, Fed speakers, conferences and holidays, each at its usual time of year |
+| `market-dates.ts` | Options expirations, Treasury auctions, Fed speakers, conferences and holidays, each at its usual time of year, with a line on why it matters |
 | `clock.ts` | New York time, trading days, session hours |
 | `seed.ts` | What the kit starts with. Change this file to tell your own story |
 | `views.ts` | Turns the book into the shapes the screens read |

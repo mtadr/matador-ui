@@ -57,7 +57,7 @@ server. The kit answers those requests inside the browser.
 |---|---|
 | `app/` | One folder per screen, and the design system in `globals.css` |
 | `components/` | The screens' parts. `components/ui/` holds the basic blocks |
-| `components/kit/` | The menu, the account switcher and the sample-data label |
+| `components/kit/` | The menu, the account switcher and the bell with the sample-data note |
 | `hooks/`, `lib/`, `utils/` | What the screens share: dates, money, spread math |
 | `lib/kit/` | The sample data and the made-up market |
 
@@ -70,7 +70,7 @@ More detail: [docs/sample-data.md](docs/sample-data.md).
 2. Remove `installSampleApi()` from `components/kit/app-root.tsx`. That file
    also loads the accounts and the dashboard from the sample book. Point those
    lines at your server.
-3. Remove `<SampleDataLabel />` from `components/kit/app-shell.tsx` once
+3. Remove both `<NotificationBell />` lines from `components/kit/app-shell.tsx` once
    the data is real.
 
 The kit has no login. Add your own before you show anyone real data.

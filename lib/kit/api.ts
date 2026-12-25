@@ -5,7 +5,8 @@
  */
 import { Book, BookError, contractOf, spreadOf, type Leg, type Order, type Position } from '@/lib/kit/book';
 import { DAY, MINUTE, etTime, sessionToday, todayKey } from '@/lib/kit/clock';
-import { earningsCalendar, economicCalendar, upcomingEvents } from '@/lib/kit/events';
+import { dailyBriefing } from '@/lib/kit/briefing';
+import { earningsCalendar, publishedReports } from '@/lib/kit/events';
 import { LISTINGS, candles, optionHistory, optionLadder, optionQuote, priceLevels, stockPrice } from '@/lib/kit/market';
 import { CHANNELS } from '@/lib/kit/seed';
 import { accountsInView, balanceHistory, holdingRow, openRow, orderRow, quoteRow, sum } from '@/lib/kit/views';
@@ -263,9 +264,9 @@ const ROUTES: Array<[method: string, path: RegExp, handler: Handler]> = [
     return { success: true, status: open ? 'closed' : 'already_closed' };
   }],
   ['GET', /^market-hours$/, () => ({ holidays: getAllMarketHolidays(), today: sessionToday() })],
-  ['GET', /^economic-calendar$/, () => ({ data: economicCalendar() })],
+  ['GET', /^economic-calendar$/, () => ({ data: publishedReports() })],
   ['GET', /^earnings-calendar$/, ({ book }) => ({ data: earningsCalendar(new Set(book.positions.map((p) => p.legs[0].contract.underlying))) })],
-  ['GET', /^research\/watchlist$/, () => upcomingEvents()],
+  ['GET', /^research\/watchlist$/, () => dailyBriefing()],
   ['GET', /^trading-journal\/days$/, ({ book }) => ({ days: Object.fromEntries(book.notes.filter((n) => !n.archived).map((n) => [n.trade_date, n.highlight_color])) })],
   ['GET', /^trading-journal$/, ({ book, query }) => book.notes.filter((n) => !n.archived && n.trade_date === query.get('date')).reverse()],
   ['POST', /^trading-journal$/, ({ book, body }) => book.addNote(text(body.trade_date), { text: text(body.notes), impact: Number(body.impact_level) || 2, color: text(body.highlight_color) }, Date.now())],

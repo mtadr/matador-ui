@@ -4,8 +4,6 @@ import React, { useContext, useEffect, useMemo, useState } from 'react'
 import { AppContext } from '@/contexts/context';
 import { UnifiedDashboard, type DashboardBalances } from '@/components/dashboard-unified';
 import { DashboardSkeleton } from '@/components/dashboard-skeleton';
-import { EmptyState } from '@/components/empty-state';
-import { LayoutDashboard } from "lucide-react";
 import { observer } from 'mobx-react-lite';
 import { useAbortableFetch } from '@/hooks/useAbortableFetch';
 import { useDashboardData } from '@/hooks/useDashboardData';
@@ -112,19 +110,8 @@ function Dashboard() {
     );
   }
 
-  const hasAnyData = transactions.length > 0 || liquidity.length > 0;
-
   return (
     <div className="p-4 space-y-6">
-      {!hasAnyData && (
-        <EmptyState
-          icon={LayoutDashboard}
-          size="sm"
-          title="Welcome to your dashboard"
-          description="KPIs, P&L calendar, and balance over time live here. Place a paper trade to fill this page."
-          action={{ label: "Place a paper trade", href: "/trade" }}
-        />
-      )}
       <UnifiedDashboard
         transactions={transactions}
         liquidity={transactionMode === 'live' ? NO_HISTORY : liquidity}
