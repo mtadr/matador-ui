@@ -1,8 +1,11 @@
 'use client';
 
 import { useCallback, useContext, useEffect, useState } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
 import { observer } from 'mobx-react-lite';
 import { AppShell } from '@/components/kit/app-shell';
+import { isActivePath } from '@/components/kit/nav';
+import { useSession } from '@/components/kit/use-session';
 import { ThemeProvider } from '@/components/theme-provider';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { Toaster } from '@/components/ui/sonner';
@@ -74,11 +77,23 @@ const Screens = observer(function Screens({ children }: { children: React.ReactN
   return <AppShell>{children}</AppShell>;
 });
 
+/** Sends anyone who is not signed in to the login page, which has no menu. */
+function SignInGate({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
+  const onLogin = isActivePath(usePathname(), '/login');
+  const session = useSession();
+  useEffect(() => {
+    if (session === null && !onLogin) router.replace('/login');
+  }, [session, onLogin, router]);
+  if (onLogin) return children;
+  return session ? <Screens>{children}</Screens> : null;
+}
+
 export function AppRoot({ children }: { children: React.ReactNode }) {
   return (
     <ThemeProvider>
       <SidebarProvider>
-        <Screens>{children}</Screens>
+        <SignInGate>{children}</SignInGate>
       </SidebarProvider>
       <Toaster />
     </ThemeProvider>

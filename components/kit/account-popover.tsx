@@ -2,9 +2,10 @@
 
 import { useContext, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check } from 'lucide-react';
+import { Check, LogOut } from 'lucide-react';
 import { observer } from 'mobx-react-lite';
 import { AppContext } from '@/contexts/context';
+import { useSession } from '@/components/kit/use-session';
 import { useAccountBalances, type AccountBalanceEntry } from '@/hooks/useAccountBalances';
 import { cn } from '@/lib/utils';
 import { generateAccountColor } from '@/utils/account-utils';
@@ -55,6 +56,7 @@ function totalOf(balances: Record<string, AccountBalanceEntry> | null): number |
 export const AccountPopover = observer(function AccountPopover({ onClose, direction }: { onClose: () => void; direction: 'right' | 'up' }) {
   const context = useContext(AppContext);
   const { balances } = useAccountBalances();
+  const session = useSession();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
@@ -88,6 +90,17 @@ export const AccountPopover = observer(function AccountPopover({ onClose, direct
             onPick={() => pick(i)}
           />
         ))}
+        <button
+          type="button"
+          onClick={() => void fetch('/api/auth/sign-out', { method: 'POST' })}
+          className="mt-1 flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm hover:bg-hover"
+        >
+          <LogOut className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+          <span className="min-w-0">
+            <span className="block font-medium">Sign out</span>
+            <span className="block truncate text-xs text-muted-foreground">{session?.email}</span>
+          </span>
+        </button>
       </div>
     </>,
     document.body,

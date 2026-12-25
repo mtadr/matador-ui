@@ -3,7 +3,7 @@
 # matador-ui
 
 Trading screens for Next.js. They run in your browser on made-up data.
-You need no keys, no database and no login.
+You need no keys, no database and no account.
 
 > **Everything here is sample data.** The prices, accounts, trades and journal
 > notes are made up. Nothing here is a real result, and nothing here is advice.
@@ -29,6 +29,9 @@ sends its makers anonymous usage counts from your terminal. To stop that, run
 `npx next telemetry disable`.
 
 ## What you can do
+
+First, sign in. Type any email and open the link on the next page. The kit sends
+no email, and your address stays in your browser. Sign out from the profile picture.
 
 1. **Trade.** Open Trade, search SPY and click a price. Click **Order**, then
    **Confirm**. Click **Spread** to trade two contracts as one.
@@ -57,7 +60,7 @@ server. The kit answers those requests inside the browser.
 |---|---|
 | `app/` | One folder per screen, and the design system in `globals.css` |
 | `components/` | The screens' parts. `components/ui/` holds the basic blocks |
-| `components/kit/` | The menu, the account switcher and the bell with the sample-data note |
+| `components/kit/` | The login page's form, the menu, the account switcher and the bell with the sample-data note |
 | `hooks/`, `lib/`, `utils/` | What the screens share: dates, money, spread math |
 | `lib/kit/` | The sample data and the made-up market |
 
@@ -73,7 +76,10 @@ More detail: [docs/sample-data.md](docs/sample-data.md).
 3. Remove both `<NotificationBell />` lines from `components/kit/app-shell.tsx` once
    the data is real.
 
-The kit has no login. Add your own before you show anyone real data.
+**The sign-in is a sample, not security.** Anyone can type any email and get in.
+Before you show anyone real data, make your server email the link, check it and
+protect every request. The page calls `/api/auth/magic-link` and
+`/api/auth/verify`. `lib/kit/session.ts` stands in for your server.
 
 ## Other commands
 

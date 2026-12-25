@@ -7,6 +7,7 @@ import { dailyBriefing } from '@/lib/kit/briefing';
 import { earningsCalendar, economicCalendar, publishedReports, upcomingEvents } from '@/lib/kit/events';
 import { optionLadder, stockPrice } from '@/lib/kit/market';
 import { SCRIPT } from '@/lib/kit/seed';
+import { redeemLink, requestLink } from '@/lib/kit/session';
 
 const MAIN = 'PAPER-DEMO-01';
 
@@ -171,4 +172,21 @@ test('a past day has chart bars for the whole session', async () => {
   const { body } = await call(new Book(Date.parse('2026-12-20T15:00:00Z')), 'GET', `candles?symbol=SPY&interval=2m&days=1&endDate=${day}`);
   const times = body.candles.map((c: { time: number }) => c.time * 1000);
   assert.ok(times.some((t: number) => t === etTime(day, '09:30')) && Math.max(...times) < etTime(day, '20:00'));
+});
+
+test('a sign-in link works once, for 15 minutes, and signing out ends the session', async () => {
+  const book = new Book();
+  assert.equal((await call(book, 'POST', 'auth/magic-link', { email: 'not an email' })).status, 400);
+  const sent = await call(book, 'POST', 'auth/magic-link', { email: ' You@Example.com ' });
+  assert.equal(sent.body.email, 'you@example.com');
+  const token = sent.body.link.split('token=')[1];
+  assert.equal((await call(book, 'POST', 'auth/verify', { token: 'wrong' })).status, 400);
+  assert.equal((await call(book, 'GET', 'auth/session')).body.session, null);
+  assert.equal((await call(book, 'POST', 'auth/verify', { token })).status, 200);
+  assert.equal((await call(book, 'POST', 'auth/verify', { token })).status, 400, 'a used link is refused');
+  assert.equal((await call(book, 'GET', 'auth/session')).body.session.email, 'you@example.com');
+  await call(book, 'POST', 'auth/sign-out');
+  assert.equal((await call(book, 'GET', 'auth/session')).body.session, null);
+  const late = requestLink('you@example.com', 0)!.link.split('token=')[1];
+  assert.equal(redeemLink(late, 16 * 60_000), null, 'an old link is refused');
 });

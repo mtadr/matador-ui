@@ -9,6 +9,7 @@ import { dailyBriefing } from '@/lib/kit/briefing';
 import { earningsCalendar, publishedReports } from '@/lib/kit/events';
 import { LISTINGS, candles, optionHistory, optionLadder, optionQuote, priceLevels, stockPrice } from '@/lib/kit/market';
 import { CHANNELS } from '@/lib/kit/seed';
+import { readSession, redeemLink, requestLink, signOut } from '@/lib/kit/session';
 import { accountsInView, balanceHistory, holdingRow, openRow, orderRow, quoteRow, sum } from '@/lib/kit/views';
 import { getAllMarketHolidays } from '@/lib/marketHours';
 import type { StrategyRow } from '@/lib/strategyForm';
@@ -243,7 +244,24 @@ const channelList: Handler = ({ book }) => {
 
 const totals = (book: Book, read: (account: string) => number): number => sum(accountsInView(book).map(read));
 
+const sendLink: Handler = ({ body }) => {
+  const sent = requestLink(text(body.email));
+  if (!sent) throw new BookError('Enter an email address, like you@example.com.');
+  return sent;
+};
+
+const openLink: Handler = ({ body }) => {
+  const session = redeemLink(text(body.token));
+  if (!session) throw new BookError('That link was already used or is too old. Get a new one.');
+  return session;
+};
+
 const ROUTES: Array<[method: string, path: RegExp, handler: Handler]> = [
+  // A real server would email the link and never return it here.
+  ['POST', /^auth\/magic-link$/, sendLink],
+  ['POST', /^auth\/verify$/, openLink],
+  ['GET', /^auth\/session$/, () => ({ session: readSession() })],
+  ['POST', /^auth\/sign-out$/, () => { signOut(); return { success: true }; }],
   ['GET', /^transactions$/, transactions],
   ['GET', /^liquidity$/, ({ book }) => balanceHistory(book)],
   ['GET', /^balances$/, ({ book }) => ({
