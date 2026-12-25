@@ -91,7 +91,7 @@ function watchdogHistory(book: Book): RuleEvent[] {
 function checkHistory(book: Book): RuleEvent[] {
   const latest = latestFlowDay();
   return [...tradingDaysBefore(latest, HISTORY_DAYS), latest].reverse().flatMap((day) => flowSignals(book, day).flatMap((s) => {
-    const reason = SKIP_REASONS.find((r) => r.rule && s.outcome.text.endsWith(r.text));
+    const reason = SKIP_REASONS.find((r) => r.rule && s.outcome.detail.endsWith(r.text));
     return s.skip && reason ? [{ id: String(s.id), title: `${reason.rule} skipped ${s.ticker}`, detail: reason.text, at: s.created_at }] : [];
   })).slice(0, 12);
 }

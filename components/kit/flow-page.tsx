@@ -1,10 +1,12 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, Coffee, Radio, Search, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Coffee, FileText, Radio, Search, X } from 'lucide-react';
+import { AuditLogSidebar } from '@/components/audit-log-sidebar';
+import { FullPageView } from '@/components/full-page-view';
 import { FlowFeed, type Feed } from '@/components/kit/flow-feed';
 import { SignalView } from '@/components/kit/signal-view';
-import { SignalHeaderChips } from '@/components/signal-detail-header';
+import { SignalDetailPhoneHeader, SignalHeaderChips } from '@/components/signal-detail-header';
 import { NotificationItem } from '@/components/signal-item';
 import { Button } from '@/components/ui/button';
 import { isAbortError, useAbortableFetch } from '@/hooks/useAbortableFetch';
@@ -84,6 +86,7 @@ export function FlowPage() {
   const [day, setDay] = useState<string | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const [search, setSearch] = useState('');
+  const [auditOpen, setAuditOpen] = useState(false);
   /** Phones show one side at a time; the title switches between them. */
   const [phoneView, setPhoneView] = useState<'signals' | 'flow'>('signals');
   const { data, error } = useFlowDay(day);
@@ -97,7 +100,6 @@ export function FlowPage() {
     setSelected(null);
     setDay(next);
   };
-  const chips = signal && <SignalHeaderChips notification={signal} />;
   const detail = signal && <SignalView signal={signal} onOpenRelated={(r) => { setDay(r.date); setSelected(r.id); }} />;
   const list = <SignalList signals={shown} selected={selected} searching={term !== ''} onSelect={setSelected} />;
   const news = <FlowFeed feed={feed} onPreviousDay={() => pickDay(feed.previous)} />;
@@ -107,9 +109,8 @@ export function FlowPage() {
       <div className="w-full md:hidden">
         {signal ? (
           <>
-            <div className="sticky top-0 z-10 flex items-start gap-1 bg-background px-2 py-1">
-              <Button variant="ghost" size="sm" className="h-10 w-10 shrink-0 p-0" aria-label="Back to signals" onClick={() => setSelected(null)}><ChevronLeft className="h-5 w-5" /></Button>
-              <div className="min-w-0 flex-1 py-1.5">{chips}</div>
+            <div className="sticky top-0 z-10 bg-background">
+              <SignalDetailPhoneHeader notification={signal} auditOpen={auditOpen} onBack={() => setSelected(null)} onOpenAudit={() => setAuditOpen(true)} />
             </div>
             <div className="p-4">{detail}</div>
           </>
@@ -140,9 +141,23 @@ export function FlowPage() {
           <div className="flex-1 overflow-y-auto">{list}</div>
         </aside>
         <section key={signal?.id ?? feed.date} className="flex-1 overflow-y-auto rounded-l-3xl bg-panel">
-          {signal ? <><div className="px-6 pb-2 pt-3 md:px-8">{chips}</div><div className="p-6 pt-4 md:px-8">{detail}</div></> : news}
+          {signal ? (
+            <>
+              <div className="flex items-start justify-between gap-3 px-8 pb-2 pt-3">
+                <SignalHeaderChips notification={signal} />
+                <Button variant={auditOpen ? 'default' : 'secondary'} size="sm" onClick={() => setAuditOpen(true)} className="h-7 shrink-0 rounded-[10px] px-2.5 text-xs">
+                  <FileText className="mr-1 h-3.5 w-3.5" aria-hidden="true" />Audit log
+                </Button>
+              </div>
+              <div className="p-6 pt-4 md:px-8">{detail}</div>
+            </>
+          ) : news}
         </section>
       </div>
+
+      <FullPageView open={auditOpen && !!signal} onClose={() => setAuditOpen(false)} side="right" title={signal ? `Audit log — ${signal.ticker}` : 'Audit log'}>
+        {signal && <AuditLogSidebar key={signal.id} logs={signal.audit} />}
+      </FullPageView>
     </>
   );
 }

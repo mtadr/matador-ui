@@ -3,11 +3,10 @@
  * the sample market, so they agree with the charts. The desk lines are general
  * on purpose: they name no person and claim nothing about a real company.
  */
-import { DAY, MINUTE, daysBetween, etTime, isTradingDay, todayKey, tradingDaysBefore } from '@/lib/kit/clock';
+import { DAY, MINUTE, closingBell, daysBetween, etTime, isTradingDay, todayKey, tradingDaysBefore } from '@/lib/kit/clock';
 import { economicCalendar } from '@/lib/kit/events';
 import { LISTINGS, contractSymbol, expirations, nearestStrike, optionQuote, stockPrice, type OptionKind } from '@/lib/kit/market';
 import { hash01, seedOf } from '@/lib/kit/random';
-import { getMarketHoliday } from '@/lib/marketHours';
 
 export const FLOW_CHANNELS = ['newsroom', 'stockflow', 'optionsflow', 'alerts'] as const;
 export type FlowChannel = (typeof FLOW_CHANNELS)[number];
@@ -61,13 +60,10 @@ function pick<T>(items: T[], count: number, seed: number): T[] {
   return items.map((item, i) => ({ item, order: hash01(seed, i) })).sort((a, b) => a.order - b.order).slice(0, count).map((x) => x.item);
 }
 
-/** When the closing bell rings on `day`. */
-const bell = (day: string): number => etTime(day, getMarketHoliday(day) ? '13:00' : '16:00');
-
 type Post = Omit<FlowMessage, 'id' | 'posted_at' | 'fields'> & { at: number; fields?: FlowMessage['fields'] };
 
 function news(day: string, seed: number): Post[] {
-  const lastClose = bell(tradingDaysBefore(day, 1)[0]) - 1;
+  const lastClose = closingBell(tradingDaysBefore(day, 1)[0]) - 1;
   const desk = pick(DESK_LINES, DESK_TIMES.length, seed);
   const posts: Post[] = desk.map(([author, content], i) => ({ channel: 'newsroom', author, content, at: etTime(day, DESK_TIMES[i]) }));
   const index = (at: number) => `SPY ${pct(moveOf('SPY', lastClose, at))}, QQQ ${pct(moveOf('QQQ', lastClose, at))}`;
@@ -80,7 +76,7 @@ function news(day: string, seed: number): Post[] {
     { channel: 'newsroom', author: 'Market Desk', content: `**${lead}** ${index(at)} from the last close.`, at, ...(withMovers ? { fields: movers(at) } : {}) }
   );
   posts.push(summary(etTime(day, '07:05'), 'Before the open:'), summary(etTime(day, '09:46'), 'First 15 minutes:', true));
-  posts.push(summary(etTime(day, '12:02'), 'Midday check:', true), summary(bell(day) + 4 * MINUTE, 'At the close:', true));
+  posts.push(summary(etTime(day, '12:02'), 'Midday check:', true), summary(closingBell(day) + 4 * MINUTE, 'At the close:', true));
   for (const report of economicCalendar(etTime(day, '12:00')).find((d) => d.date === day)?.data ?? []) {
     const time = report.date.slice(11, 16);
     const forecast = report.estimate === null ? '' : ` Forecast ${report.estimate}, last time ${report.previous}.`;
@@ -144,7 +140,7 @@ function alerts(day: string, seed: number): Post[] {
 
 /** How far a stock has moved on `day`, in percent, from the close before to now or that day's bell. */
 export function moveSinceClose(symbol: string, day: string, now = Date.now()): number {
-  return moveOf(symbol, bell(tradingDaysBefore(day, 1)[0]) - 1, Math.min(now, bell(day)));
+  return moveOf(symbol, closingBell(tradingDaysBefore(day, 1)[0]) - 1, Math.min(now, closingBell(day)));
 }
 
 const cache = new Map<string, FlowMessage[]>();
@@ -154,9 +150,9 @@ function dayMessages(day: string): FlowMessage[] {
   const known = cache.get(day);
   if (known) return known;
   const seed = seedOf(`flow ${day}`);
-  const end = bell(day) + 5 * MINUTE;
+  const end = closingBell(day) + 5 * MINUTE;
   const rows = [...news(day, seed), ...stockPrints(day, seed), ...optionTrades(day, seed), ...alerts(day, seed)]
-    .filter((p) => p.at <= end && (p.channel === 'newsroom' || p.at < bell(day)))
+    .filter((p) => p.at <= end && (p.channel === 'newsroom' || p.at < closingBell(day)))
     .sort((a, b) => b.at - a.at)
     .map(({ at, fields = [], ...post }, i) => ({ ...post, fields, id: `${day}-${i}`, posted_at: new Date(at).toISOString() }));
   cache.set(day, rows);

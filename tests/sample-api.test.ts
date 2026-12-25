@@ -2,14 +2,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { answer } from '@/lib/kit/api';
 import { Book, capitalOf, exitPrice, profitOf } from '@/lib/kit/book';
-import { DAY, addDays, etTime, isTradingDay, todayKey, tradingDaysBefore } from '@/lib/kit/clock';
+import { DAY, addDays, etTime, isTradingDay, marketCloseTime, todayKey, tradingDaysBefore } from '@/lib/kit/clock';
 import { dailyBriefing } from '@/lib/kit/briefing';
 import { earningsCalendar, economicCalendar, publishedReports, upcomingEvents } from '@/lib/kit/events';
 import { FLOW_CHANNELS, flowFeed } from '@/lib/kit/flow';
 import { optionLadder, stockPrice } from '@/lib/kit/market';
 import { LIVE, LIVE_SCRIPT, SCRIPT } from '@/lib/kit/seed';
 import { redeemLink, requestLink } from '@/lib/kit/session';
-import { sampleTrades, type FlowSignal } from '@/lib/kit/signals';
+import { flowSignals, sampleTrades, type FlowSignal } from '@/lib/kit/signals';
 
 const MAIN = 'PAPER-DEMO-01';
 
@@ -161,7 +161,7 @@ test('the briefing agrees with the sample prices, and next week waits for the we
 
 test('the replay quotes meet the price each sample trade closed at', () => {
   const book = new Book();
-  const closes = book.transactions.filter((t) => t.action.endsWith('to Close'));
+  const closes = book.transactions.filter((t) => t.action.endsWith('to Close') && t['instrument-type'] !== 'Equity');
   assert.ok(closes.length > 60);
   for (const t of closes) {
     const quote = book.quoteHistory(t.symbol)(Date.parse(t['executed-at']));
@@ -266,14 +266,39 @@ test('signals agree with the sample trades', async () => {
   const last = trades.reduce((a, b) => (a.close.at > b.close.at ? a : b));
   const { body } = await call(book, 'GET', `flow/signals?date=${todayKey(last.close.at)}`);
   const exit = body.signals.find((s: FlowSignal) => s.event === 'exit' && s.order?.symbol === last.close.symbol);
-  assert.equal(exit.order.pnl, last.pnl);
+  assert.equal(exit.position.pnl, last.pnl);
   const entryDay = await call(book, 'GET', `flow/signals?date=${exit.related.date}`);
   assert.ok(entryDay.body.signals.some((s: FlowSignal) => s.id === exit.related.id && s.event === 'entry'));
   const ids = body.signals.map((s: FlowSignal) => s.id);
   assert.equal(new Set(ids).size, ids.length);
   assert.ok(body.signals.some((s: FlowSignal) => s.skip && s.order === null));
-  // Every signal comes from a trade the dashboard shows, or was skipped.
-  for (const s of body.signals as FlowSignal[]) assert.ok(s.skip || book.transactions.some((t) => t.symbol === s.order!.symbol));
+  // Every signal comes from a trade the dashboard shows, or placed no trade.
+  for (const s of body.signals as FlowSignal[]) assert.ok(!s.position || book.transactions.some((t) => t.symbol === s.order!.symbol));
+});
+
+test('the latest day shows each kind of trade, a market close and a rejected order', () => {
+  for (let i = 0; i < 12; i++) {
+    const now = Date.parse('2026-12-25T15:00:00Z') + i * 30.7 * DAY;
+    const book = new Book(now);
+    const day = tradingDaysBefore(todayKey(now), 1)[0];
+    const signals = flowSignals(book, day, now);
+    for (const kind of ['stock', 'call', 'put', 'spread']) {
+      for (const event of ['entry', 'exit']) assert.ok(signals.some((s) => s.position?.kind === kind && s.event === event), `${day} has no ${kind} ${event}`);
+    }
+    const atBell = signals.filter((s) => s.comment?.startsWith('Market Close'));
+    assert.ok(atBell.length >= 3 && atBell.every((s) => s.event === 'exit' && Date.parse(s.created_at) === marketCloseTime(day)));
+    for (const s of signals) {
+      const names = s.audit.map((row) => row.event_name);
+      assert.ok(names.length >= 2 && new Set(names).size === names.length);
+      assert.equal(s.audit.some((row) => row.is_error), s.outcome.kind === 'failed');
+      const isOption = s.position ? s.position.kind !== 'stock' : s.order !== null;
+      assert.equal(s.chain !== null, isOption);
+      if (s.chain) assert.ok(s.chain.picked.every((symbol) => s.chain!.options.some((o) => o.symbol === symbol)), `${s.id} is not in its own chain`);
+    }
+    const failed = signals.filter((s) => s.outcome.kind === 'failed');
+    assert.equal(failed.length, 1);
+    assert.ok(failed[0].order!.status === 'REJECTED' && failed[0].position === null);
+  }
 });
 
 test('the Automation page can add, switch and delete', async () => {

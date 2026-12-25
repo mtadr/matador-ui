@@ -16,7 +16,8 @@ nothing is sent anywhere.
 | `companies.ts` | 55 real companies, 11 per weekday, with rough sizes and made-up prices and estimates |
 | `market-dates.ts` | Options expirations, Treasury auctions, Fed speakers, conferences and holidays, each at its usual time of year, with a line on why it matters |
 | `flow.ts` | The Flow page: general desk lines, plus trades and moves taken from the sample prices |
-| `signals.ts` | The signals in Flow and Automation. Each sample trade gets an entry and an exit signal, and every day has a few skipped ones |
+| `signals.ts` | The signals in Flow and Automation. Each sample trade gets an entry and an exit signal, and every day has a few skipped ones and one rejected order |
+| `signal-audit.ts` | The steps in a signal's audit log, with made-up names and data |
 | `rules.ts` | The Entry checks and Watchdog rules, their histories and the market mood gauge |
 | `automation-api.ts` | Saves changes to channels, signals and rules |
 | `clock.ts` | New York time, trading days, session hours |
@@ -33,6 +34,10 @@ nothing is sent anywhere.
 - The last full calendar month is a big winner in Main and Live (`BIG_MONTH` in
   `seed.ts`). It moves with the calendar: in December it is November. About one
   trade in five still loses. Set it to `[]` to leave it out.
+- One trade of each kind on the last 12 trading days without a note: shares, a
+  call, a put and a spread (`MIXED_DAYS` in `book.ts`). The call always closes at
+  the market close, two minutes before the bell. They trade at the sample prices,
+  so some win and some lose.
 - Nine journal notes. The trades on those days match the notes.
 - No open trades and no waiting orders, so Portfolio shows its empty panels. Set
   `START_WITH_OPEN_TRADES` to `true` in `seed.ts` to start with seven open trades

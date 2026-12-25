@@ -2,12 +2,12 @@
  * The sample account book: orders, positions, cash and journal notes. It lives
  * in memory, so everything a visitor does lasts until the page reloads.
  */
-import { MINUTE, addDays, daysBetween, etTime, todayKey, tradingDaysBefore, weekday } from '@/lib/kit/clock';
+import { MINUTE, addDays, daysBetween, etTime, marketCloseTime, todayKey, tradingDaysBefore, weekday } from '@/lib/kit/clock';
 import { comboBook } from '@/lib/kit/combo';
 import {
   LISTINGS, contractSymbol, expirations, nearestStrike, optionQuote, parseContract, stockPrice, type Contract, type OptionKind,
 } from '@/lib/kit/market';
-import { ACCOUNTS, BIG_MONTH, CHANNELS, CLOSED_SPREADS, LIVE, LIVE_SCRIPT, MAIN, SCRIPT, SPREADS, START_WITH_OPEN_TRADES, STRATEGIES, WEEK_REVIEW, type Account, type ScriptedNote, type ScriptedTrade } from '@/lib/kit/seed';
+import { ACCOUNTS, BIG_MONTH, CHANNELS, CLOSED_SPREADS, DEV, LIVE, LIVE_SCRIPT, MAIN, SCRIPT, SPREADS, START_WITH_OPEN_TRADES, STRATEGIES, WEEK_REVIEW, type Account, type ScriptedNote, type ScriptedTrade } from '@/lib/kit/seed';
 import { hash01, seedOf } from '@/lib/kit/random';
 import { RULES } from '@/lib/kit/rules';
 import { SIGNALS } from '@/lib/kit/signals';
@@ -64,7 +64,7 @@ export interface TransactionRow {
   'transaction-sub-type': string;
   symbol: string;
   'underlying-symbol': string;
-  'instrument-type': 'Equity Option';
+  'instrument-type': 'Equity Option' | 'Equity';
   quantity: string;
   price: string;
   'account-number': string;
@@ -101,7 +101,7 @@ export function priceOf(legs: Leg[], ms = Date.now()): { bid: number; ask: numbe
   return book;
 }
 
-const isCredit = (legs: Leg[]): boolean => spreadOf(legs)?.netEffect === 'credit';
+export const isCredit = (legs: Leg[]): boolean => spreadOf(legs)?.netEffect === 'credit';
 
 /** What closing now would trade at: sell a long at the bid, buy a credit spread back at the ask. */
 export const exitPrice = (legs: Leg[], ms = Date.now()): number => (isCredit(legs) ? priceOf(legs, ms).ask : priceOf(legs, ms).bid);
@@ -151,6 +151,7 @@ export class Book {
     this.seedHistory(days);
     // The days with a note keep only the trades the note is about.
     this.seedBigMonth(lastMonth.filter((d) => !SCRIPT[days.indexOf(d)]?.note));
+    this.seedMixedDays(days.filter((_, i) => !SCRIPT[i].note).slice(-MIXED_DAYS));
     if (withOpenTrades) {
       this.seedOpenPositions(days, now);
       this.seedRestingOrder(now);
@@ -326,6 +327,11 @@ export class Book {
     });
   }
 
+  /** The legs behind a name in the transaction list; empty for shares. */
+  legsOf(symbol: string): Leg[] {
+    return this.traded.get(symbol) ?? [];
+  }
+
   /**
    * What a contract or spread was quoted at, for the replay. The sample closes
    * have a scripted price, so the quotes lean toward it between the open and
@@ -388,6 +394,61 @@ export class Book {
           const gain = roll(3) < 0.8 ? 0.22 + roll(4) * 0.5 : -0.12 - roll(4) * 0.18;
           this.closedTrade(account, legs, quantity, price * quantity * 100 * gain, openAt, openAt + (21 + Math.floor(roll(5) * 34)) * MINUTE);
         }
+      });
+    }
+  }
+
+  /**
+   * One of each kind of trade on every day given: shares, a call, a put and a
+   * spread. The call is always held to the market close, and the shares and the
+   * spread every other day, the latest one included. They trade at the sample
+   * prices, so wins and losses fall as they may.
+   */
+  private seedMixedDays(days: string[]): void {
+    days.forEach((day, i) => {
+      const taken = new Set(this.transactions.filter((t) => t['transaction-date'] === day).map((t) => t['underlying-symbol']));
+      const unused = BIG_MONTH_SYMBOLS.filter((s) => !taken.has(s));
+      const from = unused.length >= 3 ? unused : BIG_MONTH_SYMBOLS;
+      const symbol = (n: number) => from[(i + n) % from.length];
+      const end = marketCloseTime(day);
+      const held = (days.length - 1 - i) % 2 === 0;
+      const until = (time: string) => (held ? end : etTime(day, time));
+      const at = { call: etTime(day, '11:08'), put: etTime(day, '10:18'), spread: etTime(day, '10:05') };
+      const [kind, effect] = MIXED_SPREADS[(days.length - 1 - i) % MIXED_SPREADS.length];
+      this.closedShares(MAIN, symbol(0), 10, etTime(day, '09:58'), until('11:44'));
+      this.closedAtMarket(MAIN, [atTheMoney(symbol(1), 'call', at.call, 10)], at.call, end);
+      this.closedAtMarket(DEV, [atTheMoney(symbol(2), 'put', at.put, 10)], at.put, etTime(day, '11:26'));
+      this.closedAtMarket(SPREADS, verticalLegs(held ? 'SPY' : 'QQQ', kind, effect, 5, at.spread, 21), at.spread, until('12:20'));
+    });
+  }
+
+  private closedAtMarket(account: string, legs: Leg[], openAt: number, closeAt: number): void {
+    const { bid, ask } = priceOf(legs, openAt);
+    const out = exitPrice(legs, closeAt);
+    this.closedTrade(account, legs, 1, (isCredit(legs) ? bid - out : out - ask) * 100, openAt, closeAt);
+  }
+
+  private closedShares(account: string, symbol: string, quantity: number, openAt: number, closeAt: number): void {
+    const positionId = this.nextId();
+    for (const [action, at] of [['Buy to Open', openAt], ['Sell to Close', closeAt]] as const) {
+      const opens = action === 'Buy to Open';
+      const price = cents(stockPrice(symbol, at));
+      this.post(account, opens ? 'trade_open' : 'trade_close', price * quantity * (opens ? -1 : 1), `${symbol} × ${quantity} @ $${price.toFixed(2)}`, at, positionId);
+      this.transactions.push({
+        id: `trade-${this.nextId()}`,
+        action,
+        'net-value': (price * quantity).toFixed(2),
+        'transaction-date': todayKey(at),
+        'executed-at': new Date(at).toISOString(),
+        'transaction-type': 'Trade',
+        'transaction-sub-type': action,
+        symbol,
+        'underlying-symbol': symbol,
+        'instrument-type': 'Equity',
+        quantity: String(quantity),
+        price: price.toFixed(2),
+        'account-number': account,
+        mode: this.account(account).kind,
       });
     }
   }
@@ -475,6 +536,10 @@ function atTheMoney(underlying: string, kind: OptionKind, ms: number, dte: numbe
 
 /** The contract a day trade uses: near the price, with three days or more left. */
 const shortDated = (symbol: string, kind: OptionKind, ms: number): Leg => atTheMoney(symbol, kind, ms, 3);
+
+/** How many of the last trading days get one trade of each kind. */
+const MIXED_DAYS = 12;
+const MIXED_SPREADS = [['call', 'debit'], ['put', 'credit'], ['put', 'debit'], ['call', 'credit']] as const;
 
 const BIG_MONTH_SYMBOLS = ['SPY', 'NVDA', 'QQQ', 'AAPL', 'TSLA', 'AMD', 'META', 'MSFT'];
 

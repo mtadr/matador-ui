@@ -1,5 +1,7 @@
 "use client"
 
+import { ChevronLeft, FileText } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { convertUTCtoEastern } from "@/utils/date-utils";
 import { formatBarInterval } from "@/utils/format-utils";
 import type { Notification } from "@/types/notification";
@@ -49,6 +51,42 @@ export function SignalHeaderChips({ notification }: { notification: HeaderSignal
       <span className="font-mono text-xs text-card-sub">
         {convertUTCtoEastern(notification.created_at, "hh:mm a", false)}
       </span>
+    </div>
+  );
+}
+
+interface PhoneHeaderProps {
+  /** Null while the opened signal loads: the buttons still render. */
+  notification: HeaderSignal | null;
+  auditOpen: boolean;
+  onBack: () => void;
+  onOpenAudit: () => void;
+}
+
+export function SignalDetailPhoneHeader({ notification, auditOpen, onBack, onOpenAudit }: PhoneHeaderProps) {
+  return (
+    <div data-signal-phone-header className="px-2 py-1 min-h-12 shrink-0 flex items-start gap-1">
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={onBack}
+        className="h-10 w-10 p-0 shrink-0"
+        aria-label="Back to notifications"
+      >
+        <ChevronLeft className="h-5 w-5" />
+      </Button>
+      <div className="flex-1 min-w-0 py-1.5">
+        {notification && <SignalHeaderChips notification={notification} />}
+      </div>
+      <Button
+        variant={auditOpen ? "default" : "secondary"}
+        size="sm"
+        onClick={onOpenAudit}
+        className="h-10 text-xs rounded-[10px] shrink-0"
+      >
+        <FileText className="h-4 w-4 mr-1" />
+        Audit
+      </Button>
     </div>
   );
 }

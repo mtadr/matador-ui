@@ -49,8 +49,10 @@ no email, and your address stays in your browser. Log out from the profile pictu
    They place no trades, and the webhook URLs lead nowhere.
 5. **Accounts.** Add a paper account, or move paper money in and out.
 6. **Flow.** See the day's signals beside its market posts. Click a signal for its
-   chart, its order and each step. The signals match the sample trades. Every
-   headline is made up.
+   stock chart, option price history, result, order and options chain. **Audit
+   log** lists each step, with its data in a JSON viewer. The latest day has
+   shares, a call, a put, a spread, trades closed at the market close and one
+   rejected order. The signals match the sample trades. Every headline is made up.
 7. **Components.** See every button, chip, form, dialog, empty state and chart on
    one page. Each box names its file.
 8. **The menus.** The profile picture opens Settings, Billing, Metrics, Docs and

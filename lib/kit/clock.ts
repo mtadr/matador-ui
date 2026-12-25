@@ -101,3 +101,9 @@ export function sessionToday(now = Date.now()) {
   if (holiday) return { date, status: 'early-close', closeTime: '13:00', holiday: { name: holiday.name } };
   return { date, status: 'regular', closeTime: '16:00', holiday: null };
 }
+
+/** When the closing bell rings on `day`: 4:00 pm, or 1:00 pm on a half day. */
+export const closingBell = (day: string): number => etTime(day, getMarketHoliday(day) ? '13:00' : '16:00');
+
+/** When day trades that are still open get closed: two minutes before the bell. */
+export const marketCloseTime = (day: string): number => closingBell(day) - 2 * MINUTE;
