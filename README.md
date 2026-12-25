@@ -7,7 +7,8 @@ You need no keys, no database and no account.
 
 > **Everything here is sample data.** The prices, accounts, trades and journal
 > notes are made up. Nothing here is a real result, and nothing here is advice.
-> The trade history loses a little money on purpose.
+> Last month is a big winner on purpose, to fill the screens. Do not show it as
+> a real result, and label your screenshots "sample data".
 
 ## Start it
 
@@ -31,19 +32,24 @@ sends its makers anonymous usage counts from your terminal. To stop that, run
 ## What you can do
 
 First, sign in. Type any email and open the link on the next page. The kit sends
-no email, and your address stays in your browser. Sign out from the profile picture.
+no email, and your address stays in your browser. Log out from the profile picture's menu.
 
 1. **Trade.** Open Trade, search SPY and click a price. Click **Order**, then
    **Confirm**. Click **Spread** to trade two contracts as one.
-2. **Portfolio.** Watch the trade move. Close it when you like.
+2. **Portfolio.** Watch the trade move. Close it when you like. An account with
+   no open trades, such as Dev, shows the empty panels.
 3. **Dashboard.** See your days on the calendar. Click a day to see its trades
    and write a note. Under Timeline, click **Replay** to watch a trade play back.
    The Events panel lists market dates, made-up reports and earnings. Drag the
-   slider to filter earnings by company size. **Live** is empty: the
-   kit has only paper accounts.
+   slider to filter earnings by company size. **Live** shows
+   one made-up account that you can look at but not trade.
 4. **Strategies.** Read, change, add or switch off a trading plan. The kit only
    saves the plan. It does not trade it.
 5. **Accounts.** Add a paper account, or move paper money in and out.
+6. **Flow.** Read a day of market posts and large trades. Every headline is made up.
+7. **The menus.** The profile picture opens Settings, Billing, Metrics, Docs and
+   Log out. The logo switches accounts; on a phone, use Account.
+   Docs holds section names only, for you to fill in.
 
 Your changes last until you reload the page.
 
@@ -60,7 +66,7 @@ server. The kit answers those requests inside the browser.
 |---|---|
 | `app/` | One folder per screen, and the design system in `globals.css` |
 | `components/` | The screens' parts. `components/ui/` holds the basic blocks |
-| `components/kit/` | The login page's form, the menu, the account switcher and the bell with the sample-data note |
+| `components/kit/` | The login page's form, the menus, Settings, Flow, live holdings, the account switcher and the bell with the sample-data note |
 | `hooks/`, `lib/`, `utils/` | What the screens share: dates, money, spread math |
 | `lib/kit/` | The sample data and the made-up market |
 

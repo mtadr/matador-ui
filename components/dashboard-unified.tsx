@@ -297,7 +297,7 @@ function liveBalanceTile(live: number | null): BalanceTileSpec {
     ...LIVE_BALANCE_TILE,
     title: 'Live balance',
     value: kpiOrDash(live),
-    subtitle: live === null ? 'The kit has no live account' : 'Account value',
+    subtitle: live === null ? 'Paper account selected' : 'Account value',
     opensNetLiq: live !== null,
   };
 }
@@ -350,7 +350,7 @@ function describeBuyingPowerTile(
   const free = freeBuyingPower(mode, balances);
   const usage = balances?.buyingPowerUsage;
   if (free == null) {
-    const why = free === undefined ? 'Loading buying power…' : mode === 'paper' ? 'No paper ledger in view' : 'The kit has no live account';
+    const why = free === undefined ? 'Loading buying power…' : mode === 'paper' ? 'No paper ledger in view' : 'Paper account selected';
     return { value: kpiOrDash(free), subtitle: why };
   }
   if (!usage) return { value: kpiOrDash(free), subtitle: 'Free to trade now' };

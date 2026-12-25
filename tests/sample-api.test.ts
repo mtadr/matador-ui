@@ -2,11 +2,12 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { answer } from '@/lib/kit/api';
 import { Book, capitalOf, exitPrice, profitOf } from '@/lib/kit/book';
-import { DAY, addDays, etTime, isTradingDay, tradingDaysBefore } from '@/lib/kit/clock';
+import { DAY, addDays, etTime, isTradingDay, todayKey, tradingDaysBefore } from '@/lib/kit/clock';
 import { dailyBriefing } from '@/lib/kit/briefing';
 import { earningsCalendar, economicCalendar, publishedReports, upcomingEvents } from '@/lib/kit/events';
+import { FLOW_CHANNELS, flowFeed } from '@/lib/kit/flow';
 import { optionLadder, stockPrice } from '@/lib/kit/market';
-import { SCRIPT } from '@/lib/kit/seed';
+import { LIVE, LIVE_SCRIPT, SCRIPT } from '@/lib/kit/seed';
 import { redeemLink, requestLink } from '@/lib/kit/session';
 
 const MAIN = 'PAPER-DEMO-01';
@@ -83,17 +84,18 @@ test('the "zero trades" day has no trades, and its note says so', () => {
   assert.equal(book.transactions.filter((t) => t['transaction-date'] === note.trade_date).length, 0);
 });
 
-test('the sample history is not a winning record', () => {
-  const trades = SCRIPT.flatMap((day) => day.trades);
-  assert.ok(trades.reduce((sum, t) => sum + t.pnl, 0) < 0);
-  assert.ok(trades.filter((t) => t.pnl > 0).length < trades.length / 2);
+test('the day-by-day story mixes wins and losses', () => {
+  for (const trades of [SCRIPT.flatMap((day) => day.trades), LIVE_SCRIPT.map(([, trade]) => trade)]) {
+    assert.ok(trades.reduce((sum, t) => sum + t.pnl, 0) < 0);
+    assert.ok(trades.filter((t) => t.pnl > 0).length < trades.length / 2);
+  }
 });
 
 test('the sample book builds, stays modest and adds up on any date', () => {
   for (let i = 0; i < 12; i++) {
     const now = Date.parse('2027-01-01T15:00:00Z') + i * 31.3 * DAY;
     const book = new Book(now);
-    assert.equal(book.positions.length, 5);
+    assert.equal(book.positions.length, 7);
     for (const p of book.positions) {
       const gain = profitOf(p, exitPrice(p.legs, now)) / capitalOf(p.legs, p.openPrice, p.quantity);
       assert.ok(Math.abs(gain) < 0.6, `${p.legs[0].contract.symbol} is ${gain} at ${new Date(now).toISOString()}`);
@@ -189,4 +191,63 @@ test('a sign-in link works once, for 15 minutes, and signing out ends the sessio
   assert.equal((await call(book, 'GET', 'auth/session')).body.session, null);
   const late = requestLink('you@example.com', 0)!.link.split('token=')[1];
   assert.equal(redeemLink(late, 16 * 60_000), null, 'an old link is refused');
+});
+
+test('live and paper money stay apart, and the live account only shows its numbers', async () => {
+  const book = new Book();
+  const ids = async (mode: string) => (await call(book, 'GET', `transactions?mode=${mode}`)).body.data.items.map((t: { id: string }) => t.id);
+  const [all, live, paper] = [await ids('all'), await ids('live'), await ids('paper')];
+  assert.ok(live.length > 20 && paper.length > 60);
+  assert.equal(all.length, live.length + paper.length);
+  assert.ok(book.transactions.every((t) => (t['account-number'] === LIVE) === (t.mode === 'live')));
+
+  const value = Number((await call(book, 'GET', 'balances')).body['net-liquidating-value']);
+  assert.equal(value, book.equity(LIVE));
+  assert.ok(Math.abs((await call(book, 'GET', 'liquidity?mode=live')).body.at(-1).close - value) < 1);
+  assert.equal((await call(book, 'GET', 'positions?is_live=true')).body.positions.length, 2);
+  assert.equal((await call(book, 'GET', 'positions?is_live=false')).body.positions.length, 5);
+
+  book.scope = MAIN;
+  assert.deepEqual((await call(book, 'GET', 'liquidity?mode=live')).body, []);
+  const refused = await call(book, 'POST', 'ai/orders/preview', { account_number: LIVE, intent: { occ_symbol: spyCalls()[4].symbol, side: 'buy' } });
+  assert.equal(refused.status, 400);
+  assert.equal((await call(book, 'POST', `paper-accounts/${LIVE}/transactions`, { type: 'deposit', amount: 100 })).status, 400);
+  assert.equal((await call(book, 'POST', 'positions/close', { accountNumber: LIVE, symbol: 'MSFT' })).status, 400);
+  assert.ok((await call(book, 'GET', 'channels')).body.accounts.every((a: { account_kind: string }) => a.account_kind === 'paper'));
+});
+
+test('the metrics add up', async () => {
+  const { orders, positions } = (await call(new Book(), 'GET', 'metrics')).body;
+  assert.equal(orders.total, orders.filled + orders.working);
+  assert.equal(orders.total, orders.live + orders.paper);
+  assert.equal(positions.closed, positions.wins + positions.losses);
+  assert.ok(positions.losses > 40);
+});
+
+test('last month is a big winner, live and paper, on any date', () => {
+  for (const at of ['2026-12-25', '2027-01-04', '2027-02-16', '2027-08-31']) {
+    const book = new Book(etTime(at, '12:00'));
+    const month = addDays(`${at.slice(0, 7)}-01`, -1).slice(0, 7);
+    for (const [account, start] of [[MAIN, 25_000], [LIVE, 12_000]] as const) {
+      const rows = book.ledger.filter((r) => r.account === account && r.type !== 'deposit' && todayKey(r.at).startsWith(month));
+      const made = rows.reduce((sum, r) => sum + r.amount, 0);
+      assert.ok(made > start * 0.4, `${at} ${account}: ${made}`);
+      assert.ok(book.ledger.filter((r) => r.account === account).every((r) => r.balance > 0));
+    }
+  }
+});
+
+test('the feed has every channel, only past posts, and steps by trading day', () => {
+  const noon = etTime('2026-12-22', '12:00');
+  const feed = flowFeed(null, noon);
+  assert.equal(feed.date, '2026-12-22');
+  assert.equal(feed.next, null);
+  assert.ok(FLOW_CHANNELS.every((c) => feed.counts[c] > 0));
+  assert.ok(feed.messages.every((m) => Date.parse(m.posted_at) <= noon));
+  assert.equal(flowFeed(null, etTime('2026-12-25', '12:00')).date, '2026-12-24');
+  const half = flowFeed('2026-12-24', etTime('2026-12-28', '12:00'));
+  assert.equal(half.previous, '2026-12-23');
+  assert.equal(half.next, '2026-12-28');
+  assert.ok(half.messages.every((m) => Date.parse(m.posted_at) < etTime('2026-12-24', '13:06')));
+  assert.ok(half.messages.filter((m) => m.channel !== 'newsroom').every((m) => Date.parse(m.posted_at) < etTime('2026-12-24', '13:00')));
 });

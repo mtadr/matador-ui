@@ -23,7 +23,7 @@ class AppStore {
     // Initialized, so makeAutoObservable makes it observable.
     public dashboardDataConsumers: number = 0;
     public error: string | null = null;
-    public transactionMode: TransactionMode = 'paper';
+    public transactionMode: TransactionMode = 'all';
 
     private _isServerAuthenticated: boolean = false;
 

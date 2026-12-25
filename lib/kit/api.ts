@@ -7,10 +7,11 @@ import { Book, BookError, contractOf, spreadOf, type Leg, type Order, type Posit
 import { DAY, MINUTE, etTime, sessionToday, todayKey } from '@/lib/kit/clock';
 import { dailyBriefing } from '@/lib/kit/briefing';
 import { earningsCalendar, publishedReports } from '@/lib/kit/events';
+import { flowFeed } from '@/lib/kit/flow';
 import { LISTINGS, candles, optionHistory, optionLadder, optionQuote, priceLevels, stockPrice } from '@/lib/kit/market';
 import { CHANNELS } from '@/lib/kit/seed';
 import { readSession, redeemLink, requestLink, signOut } from '@/lib/kit/session';
-import { accountsInView, balanceHistory, holdingRow, openRow, orderRow, quoteRow, sum } from '@/lib/kit/views';
+import { accountsInView, balanceHistory, holdingRow, openRow, orderRow, quoteRow, sum, type Lens } from '@/lib/kit/views';
 import { getAllMarketHolidays } from '@/lib/marketHours';
 import type { StrategyRow } from '@/lib/strategyForm';
 
@@ -29,6 +30,10 @@ type Handler = (call: Call) => unknown;
 class NotFound extends BookError {}
 
 const text = (v: unknown): string => (typeof v === 'string' ? v : '');
+const lensOf = (raw: string | null): Lens => (raw === 'live' || raw === 'paper' ? raw : 'all');
+/** The dashboard asks for open trades with `is_live`: true, false, or left out for both. */
+const openLens = (query: URLSearchParams): Lens => ({ true: 'live', false: 'paper' } as const)[query.get('is_live') ?? ''] ?? 'all';
+const paperAccounts = (book: Book) => book.accounts.filter((a) => a.kind === 'paper');
 const optionalPrice = (v: unknown): number | null => (Number(v) > 0 ? Number(v) : null);
 
 function listed(raw: string | null): string {
@@ -47,7 +52,7 @@ function accountFrom(body: Body): string {
 
 const preview: Handler = ({ book, body }) => {
   const intent = body.intent as Body;
-  const account = book.account(accountFrom(body)).number;
+  const account = book.paperAccount(accountFrom(body)).number;
   const symbols = Array.isArray(intent.leg_occ_symbols) ? intent.leg_occ_symbols.map(String) : [text(intent.occ_symbol)];
   const contracts = symbols.map(contractOf);
   if (contracts.some((c) => c.expiration <= todayKey())) throw new BookError('Same-day contracts are off: pick an expiration at least 1 day out.');
@@ -91,9 +96,9 @@ const place: Handler = ({ book, body }) => {
 const transactions: Handler = ({ book, query }) => {
   const from = Date.parse(query.get('start-at') ?? '') || 0;
   const to = Date.parse(query.get('end-at') ?? '') || Infinity;
-  const accounts = accountsInView(book);
+  const accounts = accountsInView(book, lensOf(query.get('mode')));
   const items = book.transactions
-    .filter((t) => accounts.includes(t['account-number']) && query.get('mode') !== 'live')
+    .filter((t) => accounts.includes(t['account-number']))
     .filter((t) => Date.parse(t['executed-at']) >= from && Date.parse(t['executed-at']) <= to)
     .sort((a, b) => b['executed-at'].localeCompare(a['executed-at']));
   return { data: { items }, context: `/accounts/${book.scope}/transactions`, sync: { pending: [], accounts } };
@@ -104,17 +109,17 @@ const accountRow = (book: Book, number: string) => {
   return {
     account_number: a.number, nickname: a.nickname, is_default: a.isDefault, horizon: a.horizon, description: a.description,
     show_on_dashboard: a.showOnDashboard, buying_power: (book.cash(number) - book.reserved(number)).toFixed(2),
-    account_kind: 'paper', is_sandbox: true, open_positions: book.positions.filter((p) => p.account === number).length,
+    account_kind: a.kind, is_sandbox: true, open_positions: book.positions.filter((p) => p.account === number).length,
     linked_at: '2026-01-05T15:00:00Z', last_trade_at: book.transactions.filter((t) => t['account-number'] === number).at(-1)?.['executed-at'] ?? null,
   };
 };
 
 const createAccount: Handler = ({ book, body }) => {
-  const number = `PAPER-DEMO-${String(book.accounts.length + 1).padStart(2, '0')}`;
+  const number = `PAPER-DEMO-${String(paperAccounts(book).length + 1).padStart(2, '0')}`;
   const balance = Number(body.startingBalance);
   if (!text(body.name).trim() || !(balance > 0) || balance > 100_000) throw new BookError('Enter a name and a starting balance up to $100,000');
   book.accounts.push({
-    number, nickname: text(body.name).trim(), startingBalance: balance, horizon: body.horizon === 'swing' ? 'swing' : 'intraday',
+    number, kind: 'paper', nickname: text(body.name).trim(), startingBalance: balance, horizon: body.horizon === 'swing' ? 'swing' : 'intraday',
     description: text(body.description) || null, showOnDashboard: body.showOnDashboard === true, isDefault: false,
   });
   book.move(number, 'deposit', balance);
@@ -126,7 +131,7 @@ const createAccount: Handler = ({ book, body }) => {
 export const ACCOUNTS_CHANGED = 'uikit:accounts-changed';
 
 const changeAccount: Handler = ({ book, body, parts }) => {
-  const a = book.account(parts[0]);
+  const a = book.paperAccount(parts[0]);
   if ((body.horizon === 'swing' || body.horizon === 'intraday') && body.horizon !== a.horizon) {
     if ([...book.positions, ...book.orders].some((t) => t.account === a.number)) throw new BookError('Close the open positions and orders in this account first');
     a.horizon = body.horizon;
@@ -148,11 +153,12 @@ const accountHistory: Handler = ({ book, parts }) => ({
 
 const holdings: Handler = ({ book, query }) => {
   const only = query.get('account');
-  const accounts = book.accounts.filter((a) => !only || a.number === only);
+  const lens = query.get('kind') === 'live' ? 'live' : 'paper';
+  const accounts = book.accounts.filter((a) => a.kind === lens && (!only || a.number === only));
   return {
     success: true,
     accounts: accounts.map((a) => ({ accountNumber: a.number, nickname: a.nickname, horizon: a.horizon, buyingPower: book.cash(a.number) - book.reserved(a.number) })),
-    holdings: book.positions.filter((p) => !only || p.account === only).map((p) => holdingRow(book, p)),
+    holdings: book.positions.filter((p) => accounts.some((a) => a.number === p.account)).map((p) => holdingRow(book, p)),
   };
 };
 
@@ -164,6 +170,7 @@ const allOrders: Handler = ({ book, query }) => {
 };
 
 const closeUnderlying: Handler = ({ book, body }) => {
+  book.paperAccount(text(body.accountNumber));
   const matches = (t: Order | Position) => t.account === body.accountNumber && t.legs[0].contract.underlying === body.symbol;
   const canceled = book.orders.filter(matches);
   canceled.forEach((o) => book.cancelOrder(o.id));
@@ -227,22 +234,63 @@ const ladder: Handler = ({ query }) => optionLadder(listed(query.get('symbol')),
 const channelList: Handler = ({ book }) => {
   const channel = (code: string, name: string, number: string, kind: 'webhook' | 'account') => {
     const a = book.account(number);
-    return { code, name, kind, account_number: number, is_active: true, account_nickname: a.nickname, account_kind: 'paper', account_horizon: a.horizon };
+    return { code, name, kind, account_number: number, is_active: true, account_nickname: a.nickname, account_kind: a.kind, account_horizon: a.horizon };
   };
   return {
     success: true,
     channels: [
       ...CHANNELS.map((c) => channel(c.code, c.name, c.account_number, 'webhook')),
-      ...book.accounts.map((a) => channel(`account:${a.number}`, a.nickname, a.number, 'account')),
+      ...paperAccounts(book).map((a) => channel(`account:${a.number}`, a.nickname, a.number, 'account')),
     ],
-    accounts: book.accounts.map((a) => ({
+    // Orders go to paper accounts only.
+    accounts: paperAccounts(book).map((a) => ({
       account_number: a.number, nickname: a.nickname, account_kind: 'paper', horizon: a.horizon, is_default: a.isDefault,
       channel_codes: CHANNELS.filter((c) => c.account_number === a.number).map((c) => c.code),
     })),
   };
 };
 
-const totals = (book: Book, read: (account: string) => number): number => sum(accountsInView(book).map(read));
+/** Adds up the accounts in view. With every account in view, live money stands apart from paper money. */
+const accountValue = (book: Book, read: (account: string) => number): string => (
+  String(sum(accountsInView(book, book.scope === 'all' ? 'live' : 'all').map(read)))
+);
+
+const capitalToday: Handler = ({ book, query }) => {
+  const accounts = accountsInView(book, openLens(query));
+  return { peak: sum(accounts.map((a) => book.peakToday[a] ?? 0)), inUse: sum(accounts.map((a) => book.inUse(a))), isLowerBound: false };
+};
+
+/** The numbers on the Metrics page, counted from the sample book. */
+const metrics: Handler = ({ book }) => {
+  const dayAgo = Date.now() - DAY;
+  const isRecent = (t: { 'executed-at': string }) => Date.parse(t['executed-at']) >= dayAgo;
+  const results = new Map<number, number>();
+  const closed = book.ledger.filter((r) => r.type === 'trade_close');
+  const closedIds = new Set(closed.map((r) => r.positionId));
+  for (const r of book.ledger) if (r.positionId !== null && closedIds.has(r.positionId)) results.set(r.positionId, (results.get(r.positionId) ?? 0) + r.amount);
+  const profits = [...results.values()];
+  const wins = profits.filter((p) => p > 0).length;
+  const losses = profits.filter((p) => p < 0).length;
+  const filled = book.transactions.length;
+  const total = filled + book.orders.length;
+  const live = book.transactions.filter((t) => t.mode === 'live').length;
+  const realized = sum(profits);
+  const filled24h = book.transactions.filter(isRecent).length;
+  return {
+    generatedAt: new Date().toISOString(),
+    orders: {
+      total, last24h: filled24h + book.orders.filter((o) => o.createdAt >= dayAgo).length, filled, filled24h, working: book.orders.length,
+      live, paper: total - live, fillRate: filled / total, lastFilledAt: book.transactions.map((t) => t['executed-at']).sort().at(-1) ?? null,
+    },
+    positions: {
+      open: book.positions.length, closed: closedIds.size, closed24h: closed.filter((r) => r.at >= dayAgo).length, wins, losses,
+      winRate: wins / Math.max(1, wins + losses), estimatedRealizedPnl: realized, avgEstimatedPnl: realized / Math.max(1, profits.length),
+    },
+    // A real server would count its own log and its own job queue here.
+    audit: { events24h: 128, errors24h: 1, errorRate: 1 / 128 },
+    queue: { pending: 0, processing: 0, failed: 0 },
+  };
+};
 
 const sendLink: Handler = ({ body }) => {
   const sent = requestLink(text(body.email));
@@ -263,22 +311,27 @@ const ROUTES: Array<[method: string, path: RegExp, handler: Handler]> = [
   ['GET', /^auth\/session$/, () => ({ session: readSession() })],
   ['POST', /^auth\/sign-out$/, () => { signOut(); return { success: true }; }],
   ['GET', /^transactions$/, transactions],
-  ['GET', /^liquidity$/, ({ book }) => balanceHistory(book)],
+  ['GET', /^liquidity$/, ({ book, query }) => balanceHistory(book, lensOf(query.get('mode')))],
   ['GET', /^balances$/, ({ book }) => ({
-    'net-liquidating-value': String(totals(book, (a) => book.equity(a))),
-    'derivative-buying-power': String(totals(book, (a) => book.cash(a) - book.reserved(a))),
+    'net-liquidating-value': accountValue(book, (a) => book.equity(a)),
+    'derivative-buying-power': accountValue(book, (a) => book.cash(a) - book.reserved(a)),
   })],
   ['GET', /^balances\/all$/, ({ book }) => ({
-    balances: book.accounts.map((a) => ({ accountNumber: a.number, netLiquidatingValue: book.equity(a.number), kind: 'paper', nickname: a.nickname, horizon: a.horizon, showOnDashboard: a.showOnDashboard })),
+    balances: book.accounts.map((a) => ({ accountNumber: a.number, netLiquidatingValue: book.equity(a.number), kind: a.kind, nickname: a.nickname, horizon: a.horizon, showOnDashboard: a.showOnDashboard })),
   })],
   ['GET', /^positions$/, ({ book, query }) => ({
-    positions: query.get('is_live') === 'true' ? [] : book.positions.filter((p) => accountsInView(book).includes(p.account)).map(openRow),
+    positions: book.positions.filter((p) => accountsInView(book, openLens(query)).includes(p.account)).map((p) => openRow(book, p)),
   })],
-  ['GET', /^positions\/buying-power$/, ({ book }) => ({ peak: totals(book, (a) => book.peakToday[a] ?? 0), inUse: totals(book, (a) => book.inUse(a)), isLowerBound: false })],
+  ['GET', /^positions\/buying-power$/, capitalToday],
+  ['GET', /^metrics$/, metrics],
+  ['GET', /^flow$/, ({ query }) => flowFeed(query.get('date'))],
   ['POST', /^positions\/close$/, closeUnderlying],
   ['POST', /^positions\/structures\/(\d+)\/close$/, ({ book, parts }) => {
     const open = book.positions.some((p) => p.id === Number(parts[0]));
-    if (open) book.close(Number(parts[0]));
+    if (open) {
+      book.paperAccount(book.positions.find((p) => p.id === Number(parts[0]))!.account);
+      book.close(Number(parts[0]));
+    }
     return { success: true, status: open ? 'closed' : 'already_closed' };
   }],
   ['GET', /^market-hours$/, () => ({ holidays: getAllMarketHolidays(), today: sessionToday() })],
@@ -289,13 +342,13 @@ const ROUTES: Array<[method: string, path: RegExp, handler: Handler]> = [
   ['GET', /^trading-journal$/, ({ book, query }) => book.notes.filter((n) => !n.archived && n.trade_date === query.get('date')).reverse()],
   ['POST', /^trading-journal$/, ({ book, body }) => book.addNote(text(body.trade_date), { text: text(body.notes), impact: Number(body.impact_level) || 2, color: text(body.highlight_color) }, Date.now())],
   ['PUT', /^trading-journal$/, changeNote],
-  ['GET', /^paper-accounts$/, ({ book }) => ({ success: true, accounts: book.accounts.map((a) => accountRow(book, a.number)) })],
+  ['GET', /^paper-accounts$/, ({ book }) => ({ success: true, accounts: paperAccounts(book).map((a) => accountRow(book, a.number)) })],
   ['POST', /^paper-accounts$/, createAccount],
   ['GET', /^paper-accounts\/holdings$/, holdings],
   ['GET', /^paper-accounts\/working-orders$/, allOrders],
   ['PATCH', /^paper-accounts\/([^/]+)$/, changeAccount],
   ['GET', /^paper-accounts\/([^/]+)\/transactions$/, accountHistory],
-  ['POST', /^paper-accounts\/([^/]+)\/transactions$/, ({ book, body, parts }) => ({ success: true, balanceAfter: book.move(parts[0], body.type === 'withdrawal' ? 'withdrawal' : 'deposit', Number(body.amount)) })],
+  ['POST', /^paper-accounts\/([^/]+)\/transactions$/, ({ book, body, parts }) => ({ success: true, balanceAfter: book.move(book.paperAccount(parts[0]).number, body.type === 'withdrawal' ? 'withdrawal' : 'deposit', Number(body.amount)) })],
   ['GET', /^paper-accounts\/([^/]+)\/working-orders$/, ({ book, parts }) => ({ success: true, orders: book.orders.filter((o) => o.account === parts[0]).map(orderRow) })],
   ['DELETE', /^paper-accounts\/[^/]+\/working-orders$/, ({ book, query }) => { book.cancelOrder(Number(query.get('id'))); return { success: true }; }],
   ['POST', /^paper-accounts\/[^/]+\/working-orders$/, ({ book, query }) => ({ success: true, fill_price: book.fillAtMarket(Number(query.get('id'))) })],
@@ -303,7 +356,7 @@ const ROUTES: Array<[method: string, path: RegExp, handler: Handler]> = [
     book.changeOrder(Number(query.get('id')), { limit: optionalPrice(body.limit_price) ?? undefined, quantity: optionalPrice(body.quantity) ?? undefined });
     return { success: true };
   }],
-  ['GET', /^settings\/account$/, ({ book }) => ({ accounts: book.accounts.map((a) => accountRow(book, a.number)) })],
+  ['GET', /^settings\/account$/, ({ book }) => ({ accounts: paperAccounts(book).map((a) => accountRow(book, a.number)) })],
   ['PATCH', /^settings\/account$/, ({ book, body }) => { book.accounts.forEach((a) => { a.isDefault = a.number === body.accountNumber; }); return { success: true }; }],
   ['GET', /^channels$/, channelList],
   ['POST', /^channels\/account$/, ({ book, body }) => ({ channel: { code: `account:${text(body.account_number)}`, name: book.account(text(body.account_number)).nickname } })],

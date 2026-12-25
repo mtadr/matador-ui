@@ -15,6 +15,7 @@ nothing is sent anywhere.
 | `briefing.ts` | The page behind "Open briefing", written from the sample prices |
 | `companies.ts` | 55 real companies, 11 per weekday, with rough sizes and made-up prices and estimates |
 | `market-dates.ts` | Options expirations, Treasury auctions, Fed speakers, conferences and holidays, each at its usual time of year, with a line on why it matters |
+| `flow.ts` | The Flow page: general desk lines, plus trades and moves taken from the sample prices |
 | `clock.ts` | New York time, trading days, session hours |
 | `seed.ts` | What the kit starts with. Change this file to tell your own story |
 | `views.ts` | Turns the book into the shapes the screens read |
@@ -22,10 +23,15 @@ nothing is sent anywhere.
 ## The start
 
 - Three paper accounts: Main ($25,000), Dev ($10,000) and Spreads ($15,000).
-- Thirty trading days, counted back from today. The scripted trades lose $346
-  in total, and fewer than half of them win.
+- One made-up live account ($12,000). It is view only: no order, deposit or close
+  goes through. Live and paper money are never added together.
+- Thirty scripted trading days, counted back from today. Wins and losses are
+  mixed, and those trades lose a little in total.
+- The last full calendar month is a big winner in Main and Live (`BIG_MONTH` in
+  `seed.ts`). It moves with the calendar: in December it is November. About one
+  trade in five still loses. Set it to `[]` to leave it out.
 - Nine journal notes. The trades on those days match the notes.
-- Five open trades: three single options, one debit spread, one credit spread.
+- Seven open trades: five single options (two of them live), one debit spread, one credit spread.
 - One order that waits for its price.
 - Five trading strategies.
 

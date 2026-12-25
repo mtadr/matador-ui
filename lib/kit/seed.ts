@@ -5,9 +5,12 @@ import type { OptionKind } from '@/lib/kit/market';
 export const MAIN = 'PAPER-DEMO-01';
 export const DEV = 'PAPER-DEMO-02';
 export const SPREADS = 'PAPER-DEMO-03';
+/** Stands in for a brokerage account. Its money is as made up as the rest. */
+export const LIVE = 'LIVE-DEMO-01';
 
 export interface Account {
   number: string;
+  kind: 'live' | 'paper';
   nickname: string;
   startingBalance: number;
   horizon: 'intraday' | 'swing';
@@ -17,9 +20,10 @@ export interface Account {
 }
 
 export const ACCOUNTS: Account[] = [
-  { number: MAIN, nickname: 'Main', startingBalance: 25_000, horizon: 'swing', description: 'Sample account for single-leg trades.', showOnDashboard: true, isDefault: true },
-  { number: DEV, nickname: 'Dev', startingBalance: 10_000, horizon: 'intraday', description: 'Sample account for trying new ideas.', showOnDashboard: true, isDefault: false },
-  { number: SPREADS, nickname: 'Spreads', startingBalance: 15_000, horizon: 'swing', description: 'Sample account for vertical spreads.', showOnDashboard: true, isDefault: false },
+  { number: MAIN, kind: 'paper', nickname: 'Main', startingBalance: 25_000, horizon: 'swing', description: 'Sample account for single-leg trades.', showOnDashboard: true, isDefault: true },
+  { number: DEV, kind: 'paper', nickname: 'Dev', startingBalance: 10_000, horizon: 'intraday', description: 'Sample account for trying new ideas.', showOnDashboard: true, isDefault: false },
+  { number: SPREADS, kind: 'paper', nickname: 'Spreads', startingBalance: 15_000, horizon: 'swing', description: 'Sample account for vertical spreads.', showOnDashboard: true, isDefault: false },
+  { number: LIVE, kind: 'live', nickname: 'Live', startingBalance: 12_000, horizon: 'swing', description: 'Sample account that shows the Live view.', showOnDashboard: true, isDefault: false },
 ];
 
 /** One closed trade: when it opened and closed (New York time), what it traded and what it made or lost. */
@@ -77,8 +81,8 @@ const OVERTRADING: Row[] = [
 ];
 
 /**
- * Thirty trading days, oldest first. Wins and losses are mixed on purpose and
- * the total lands close to zero: this shows the screens, not a result.
+ * The last thirty trading days, oldest first. Wins and losses are mixed, and
+ * the total lands close to zero. BIG_MONTH adds to it.
  */
 export const SCRIPT: ScriptedDay[] = [
   day([['09:46', '10:31', 'SPY', 'C', 2, 112], ['11:15', '12:02', 'AAPL', 'P', 1, -74]]),
@@ -111,6 +115,31 @@ export const SCRIPT: ScriptedDay[] = [
   day([['10:03', '10:41', 'AAPL', 'P', 1, -48], ['10:09', '10:53', 'QQQ', 'C', 1, 76, DEV]]),
   day([['09:47', '10:35', 'TSLA', 'P', 1, 161], ['10:14', '10:50', 'SPY', 'C', 2, 88], ['13:26', '14:17', 'QQQ', 'P', 2, -157]]),
   day([['10:08', '11:19', 'SPY', 'C', 1, -45], ['11:24', '11:58', 'META', 'P', 1, 62]]),
+];
+
+/**
+ * The live account's closed trades, by day in SCRIPT (0 is the oldest). They
+ * lose a little too, and stay off the days whose notes count the trades.
+ */
+export const LIVE_SCRIPT: Array<[dayIndex: number, trade: ScriptedTrade]> = ([
+  [0, ['10:12', '10:58', 'QQQ', 'C', 1, 61, LIVE]], [1, ['10:20', '11:06', 'AAPL', 'C', 1, -58, LIVE]],
+  [3, ['09:56', '10:41', 'SPY', 'C', 1, 84, LIVE]], [5, ['10:31', '11:14', 'QQQ', 'P', 1, -47, LIVE]],
+  [9, ['11:02', '11:50', 'NVDA', 'C', 1, -66, LIVE]], [10, ['10:08', '10:52', 'AMD', 'C', 1, 39, LIVE]],
+  [13, ['09:54', '10:37', 'SPY', 'C', 1, 52, LIVE]], [14, ['13:20', '14:05', 'META', 'P', 1, -91, LIVE]],
+  [17, ['10:16', '11:03', 'QQQ', 'P', 1, 73, LIVE]], [19, ['10:49', '11:22', 'SPY', 'C', 1, -44, LIVE]],
+  [22, ['10:05', '10:33', 'TSLA', 'C', 1, -102, LIVE]], [24, ['10:42', '11:31', 'AAPL', 'C', 1, 48, LIVE]],
+  [26, ['11:15', '11:52', 'QQQ', 'C', 1, -55, LIVE]], [28, ['10:27', '11:19', 'AAPL', 'P', 1, 67, LIVE]],
+  [29, ['09:58', '10:36', 'NVDA', 'P', 1, -38, LIVE]],
+] satisfies Array<[number, Row]>).map(([i, row]) => [i, day([row]).trades[0]]);
+
+/**
+ * The last full calendar month is a big winner in these accounts, so the
+ * dashboard has a green month to show. It is made up, like everything here:
+ * do not present it as a result. Set this to [] for a history without it.
+ */
+export const BIG_MONTH = [
+  { account: MAIN, tradesPerDay: 3, dollarsPerTrade: 1_300 },
+  { account: LIVE, tradesPerDay: 2, dollarsPerTrade: 1_000 },
 ];
 
 /** The week-review note goes on the last Friday (or last day of a short week) that has no other note. */

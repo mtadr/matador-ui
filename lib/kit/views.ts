@@ -54,26 +54,37 @@ export function orderRow(o: Order) {
 }
 
 /** Open positions as single rows, for the dashboard's open P&L tile. */
-export function openRow(p: Position) {
+export function openRow(book: Book, p: Position) {
   const credit = spreadOf(p.legs)?.netEffect === 'credit';
   return {
     id: p.id, symbol: labelOf(p.legs), 'account-number': p.account, quantity: p.quantity, multiplier: 100,
     'quantity-direction': credit ? 'Short' : 'Long', 'cost-effect': credit ? 'Credit' : 'Debit',
-    'average-open-price': p.openPrice.toFixed(2), 'close-price': exitPrice(p.legs).toFixed(2), mode: 'paper',
+    'average-open-price': p.openPrice.toFixed(2), 'close-price': exitPrice(p.legs).toFixed(2), mode: book.account(p.account).kind,
   };
 }
 
+export type Lens = 'all' | 'live' | 'paper';
+
 /** The accounts the screens add up: the picked one, or every account shown on the dashboard. */
-export function accountsInView(book: Book): string[] {
-  return book.scope === 'all' ? book.accounts.filter((a) => a.showOnDashboard).map((a) => a.number) : [book.scope];
+export function accountsInView(book: Book, lens: Lens = 'all'): string[] {
+  return book.accounts
+    .filter((a) => (book.scope === 'all' ? a.showOnDashboard : a.number === book.scope))
+    .filter((a) => lens === 'all' || a.kind === lens)
+    .map((a) => a.number);
 }
 
 export const sum = (numbers: number[]): number => Math.round(numbers.reduce((a, b) => a + b, 0) * 100) / 100;
 
-/** Account value at the close of each trading day for a month, then now. */
-export function balanceHistory(book: Book) {
+/**
+ * Account value at the close of each trading day for a month, then now. Live
+ * and paper money are never added up: 'all' shows the live accounts, as the
+ * balance tile does, or the paper ones when no live account is in view.
+ */
+export function balanceHistory(book: Book, lens: Lens = 'all') {
   const today = todayKey();
-  const accounts = accountsInView(book);
+  const live = accountsInView(book, 'live');
+  const accounts = lens === 'live' || (lens === 'all' && live.length > 0) ? live : accountsInView(book, 'paper');
+  if (accounts.length === 0) return [];
   const days = tradingDaysBefore(today, 23).filter((d) => d >= addDays(today, -31));
   const point = (time: string, ms: number) => {
     const total = sum(accounts.map((a) => book.equity(a, ms)));

@@ -30,11 +30,10 @@ function useDashboardLoader(view: string | null) {
       'start-at': new Date(Date.now() - 100 * DAY).toISOString(), 'end-at': new Date(Date.now() + DAY).toISOString(), mode: 'all', view: 'dashboard',
     });
     context.setIsLoadingData(true);
-    Promise.all([fetch(`/api/transactions?${range}`, { signal }), fetch('/api/liquidity?time-back=1m&view=dashboard', { signal })])
-      .then(([a, b]) => Promise.all([a.json(), b.json()]))
-      .then(([transactions, liquidity]) => {
+    fetch(`/api/transactions?${range}`, { signal })
+      .then((res) => res.json())
+      .then((transactions) => {
         context.setTransactions(transactions.data.items);
-        context.setLiquidity(liquidity);
         context.setIsLoadingData(false);
       })
       .catch((err: Error) => {
@@ -44,6 +43,18 @@ function useDashboardLoader(view: string | null) {
       });
     return () => controller.abort();
   }, [context, wanted, view]);
+
+  // Live and paper balances have their own history.
+  const mode = context.transactionMode;
+  useEffect(() => {
+    if (!wanted || !view) return;
+    const controller = new AbortController();
+    fetch(`/api/liquidity?time-back=1m&view=dashboard&mode=${mode}`, { signal: controller.signal })
+      .then((res) => res.json())
+      .then((liquidity) => context.setLiquidity(liquidity))
+      .catch((err: Error) => { if (err.name !== 'AbortError') context.setError(err.message); });
+    return () => controller.abort();
+  }, [context, wanted, view, mode]);
 }
 
 const Screens = observer(function Screens({ children }: { children: React.ReactNode }) {

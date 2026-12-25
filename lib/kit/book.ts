@@ -2,12 +2,13 @@
  * The sample account book: orders, positions, cash and journal notes. It lives
  * in memory, so everything a visitor does lasts until the page reloads.
  */
-import { MINUTE, daysBetween, etTime, todayKey, tradingDaysBefore, weekday } from '@/lib/kit/clock';
+import { MINUTE, addDays, daysBetween, etTime, todayKey, tradingDaysBefore, weekday } from '@/lib/kit/clock';
 import { comboBook } from '@/lib/kit/combo';
 import {
   LISTINGS, contractSymbol, expirations, nearestStrike, optionQuote, parseContract, stockPrice, type Contract, type OptionKind,
 } from '@/lib/kit/market';
-import { ACCOUNTS, CLOSED_SPREADS, MAIN, SCRIPT, SPREADS, STRATEGIES, WEEK_REVIEW, type Account, type ScriptedNote, type ScriptedTrade } from '@/lib/kit/seed';
+import { ACCOUNTS, BIG_MONTH, CLOSED_SPREADS, LIVE, LIVE_SCRIPT, MAIN, SCRIPT, SPREADS, STRATEGIES, WEEK_REVIEW, type Account, type ScriptedNote, type ScriptedTrade } from '@/lib/kit/seed';
+import { hash01, seedOf } from '@/lib/kit/random';
 import { roundToTick } from '@/lib/priceTick';
 import { classifyVertical, type VerticalShape } from '@/lib/spreadMath';
 import { structureSymbol } from '@/lib/spreadDisplay';
@@ -66,7 +67,7 @@ export interface TransactionRow {
   price: string;
   'account-number': string;
   'capital-reserve'?: string;
-  mode: 'paper';
+  mode: Account['kind'];
 }
 
 export interface JournalNote {
@@ -137,8 +138,12 @@ export class Book {
 
   constructor(now = Date.now()) {
     const days = tradingDaysBefore(todayKey(now), SCRIPT.length);
-    this.accounts.forEach((a) => this.post(a.number, 'deposit', a.startingBalance, 'Starting balance', etTime(days[0], '09:00')));
+    const lastMonth = lastFullMonth(todayKey(now));
+    const start = [days[0], lastMonth[0]].sort()[0];
+    this.accounts.forEach((a) => this.post(a.number, 'deposit', a.startingBalance, 'Starting balance', etTime(start, '09:00')));
     this.seedHistory(days);
+    // The days with a note keep only the trades the note is about.
+    this.seedBigMonth(lastMonth.filter((d) => !SCRIPT[days.indexOf(d)]?.note));
     this.seedOpenPositions(days, now);
     this.seedRestingOrder(now);
     this.sortLedger();
@@ -153,6 +158,13 @@ export class Book {
   account(number: string): Account {
     const found = this.accounts.find((a) => a.number === number);
     if (!found) throw new BookError('Account not found');
+    return found;
+  }
+
+  /** An account this kit may trade or move money in. The live one only shows its numbers. */
+  paperAccount(number: string): Account {
+    const found = this.account(number);
+    if (found.kind !== 'paper') throw new BookError('The sample live account is only for show. Pick a paper account.');
     return found;
   }
 
@@ -286,7 +298,7 @@ export class Book {
     this.post(p.account, step === 'open' ? 'trade_open' : 'trade_close', amount, `${label} × ${p.quantity} @ $${price.toFixed(2)}`, at, p.id);
     const buys = (step === 'open') !== credit;
     this.transactions.push({
-      id: `paper-${this.nextId()}`,
+      id: `trade-${this.nextId()}`,
       action: `${buys ? 'Buy' : 'Sell'} to ${step === 'open' ? 'Open' : 'Close'}`,
       'net-value': (price * p.quantity * 100).toFixed(2),
       'transaction-date': todayKey(at),
@@ -300,7 +312,7 @@ export class Book {
       price: price.toFixed(2),
       'account-number': p.account,
       ...(p.legs.length === 2 && step === 'open' ? { 'capital-reserve': capital.toFixed(2) } : {}),
-      mode: 'paper',
+      mode: this.account(p.account).kind,
     });
   }
 
@@ -339,6 +351,7 @@ export class Book {
       script.trades.forEach((t) => this.replay(days[i], t));
       if (script.note) this.addNote(days[i], script.note);
     });
+    for (const [i, trade] of LIVE_SCRIPT) this.replay(days[i], trade);
     const free = days.filter((_, i) => !SCRIPT[i].note);
     const friday = [...free].reverse().find((d) => weekday(d) === 5) ?? free[free.length - 1];
     this.addNote(friday, WEEK_REVIEW);
@@ -350,13 +363,28 @@ export class Book {
     }
   }
 
+  /** Mostly winning trades on every day given. The same day always gets the same trades. */
+  private seedBigMonth(days: string[]): void {
+    for (const day of days) {
+      BIG_MONTH.forEach(({ account, tradesPerDay, dollarsPerTrade }, a) => {
+        const seed = seedOf(`${account} ${day}`);
+        for (let i = 0; i < tradesPerDay; i++) {
+          const roll = (n: number) => hash01(seed + n, i);
+          const openAt = etTime(day, '09:41') + (i * 58 + a * 4 + Math.floor(roll(1) * 12)) * MINUTE;
+          const symbol = BIG_MONTH_SYMBOLS[(Math.floor(hash01(seed, 99) * 8) + i * 3) % BIG_MONTH_SYMBOLS.length];
+          const legs = [shortDated(symbol, roll(2) < 0.6 ? 'call' : 'put', openAt)];
+          const price = priceOf(legs, openAt).ask;
+          const quantity = Math.max(1, Math.round(dollarsPerTrade / (price * 100)));
+          const gain = roll(3) < 0.8 ? 0.22 + roll(4) * 0.5 : -0.12 - roll(4) * 0.18;
+          this.closedTrade(account, legs, quantity, price * quantity * 100 * gain, openAt, openAt + (21 + Math.floor(roll(5) * 34)) * MINUTE);
+        }
+      });
+    }
+  }
+
   private replay(day: string, t: ScriptedTrade): void {
     const openAt = etTime(day, t.open);
-    const strike = nearestStrike(t.symbol, stockPrice(t.symbol, openAt));
-    const expiration = (expirations(openAt).find((e) => e.dte >= 3) ?? expirations(openAt)[0]).date;
-    const parts = { underlying: t.symbol, expiration, kind: t.kind, strike };
-    const legs: Leg[] = [{ contract: { ...parts, symbol: contractSymbol(parts) }, side: 'long' }];
-    this.closedTrade(t.account, legs, t.quantity, t.pnl, openAt, etTime(day, t.close));
+    this.closedTrade(t.account, [shortDated(t.symbol, t.kind, openAt)], t.quantity, t.pnl, openAt, etTime(day, t.close));
   }
 
   private closedTrade(account: string, legs: Leg[], quantity: number, pnl: number, openAt: number, closeAt: number): void {
@@ -382,6 +410,8 @@ export class Book {
     open(MAIN, 1, entry([1, 3, 4, 5, 6], single('AAPL', 38), 0.05));
     open(SPREADS, 1, entry([1, 2, 3, 4, 5], (ms) => [verticalLegs('QQQ', 'call', 'debit', 5, ms, 28)], -0.08));
     open(SPREADS, 1, entry([2, 4, 5, 6, 7], (ms) => [verticalLegs('SPY', 'put', 'credit', 5, ms, 28)], 0.1));
+    open(LIVE, 1, entry([1, 2, 3, 4], single('MSFT', 31), 0.07));
+    open(LIVE, 1, entry([1, 2, 3, 5], single('QQQ', 17), -0.06));
   }
 
   /** One buy order far enough under the market that it is still waiting. */
@@ -431,6 +461,17 @@ function atTheMoney(underlying: string, kind: OptionKind, ms: number, dte: numbe
   const expiration = (expirations(ms).find((e) => e.dte >= dte) ?? expirations(ms)[0]).date;
   const parts = { underlying, expiration, kind, strike: nearestStrike(underlying, stockPrice(underlying, ms)) };
   return { contract: { ...parts, symbol: contractSymbol(parts) }, side: 'long' };
+}
+
+/** The contract a day trade uses: near the price, with three days or more left. */
+const shortDated = (symbol: string, kind: OptionKind, ms: number): Leg => atTheMoney(symbol, kind, ms, 3);
+
+const BIG_MONTH_SYMBOLS = ['SPY', 'NVDA', 'QQQ', 'AAPL', 'TSLA', 'AMD', 'META', 'MSFT'];
+
+/** The trading days of the calendar month before `day`'s. */
+function lastFullMonth(day: string): string[] {
+  const month = addDays(`${day.slice(0, 7)}-01`, -1).slice(0, 7);
+  return tradingDaysBefore(`${day.slice(0, 7)}-01`, 23).filter((d) => d.startsWith(month));
 }
 
 const ENTRY_TIMES = ['09:52', '10:35', '11:20', '13:08', '14:26', '15:14'];

@@ -8,8 +8,8 @@ import { observer } from 'mobx-react-lite';
 import { AccountPopover, useAccountSwitcher } from '@/components/kit/account-popover';
 import logo from '@/components/kit/logo.png';
 import { NAV, isActivePath } from '@/components/kit/nav';
-import profile from '@/components/kit/profile.png';
 import { NotificationBell } from '@/components/kit/notification-bell';
+import { UserMenu } from '@/components/kit/user-menu';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useOnScreenKeyboard } from '@/hooks/useOnScreenKeyboard';
 import { cn } from '@/lib/utils';
@@ -39,9 +39,11 @@ const LeftRail = observer(function LeftRail() {
   return (
     <aside className="hidden md:flex flex-col w-16 shrink-0 bg-sidebar sticky top-0 h-screen">
       <div className="flex h-16 items-center justify-center">
-        <Link href="/dashboard" aria-label="Home">
+        <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="relative h-11 w-11" aria-label="Switch account">
           <Image src={logo} alt="" width={44} height={44} unoptimized priority />
-        </Link>
+          <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-sidebar" style={{ background: color }} />
+        </button>
+        {open && <AccountPopover onClose={() => setOpen(false)} direction="right" />}
       </div>
       <nav className="flex flex-1 flex-col items-center gap-1 py-2" aria-label="Main">
         {NAV.map(({ title, url, icon: Icon }) => (
@@ -65,11 +67,7 @@ const LeftRail = observer(function LeftRail() {
       </nav>
       <div className="flex flex-col items-center gap-2 pb-3">
         <NotificationBell direction="right" />
-        <button type="button" onClick={() => setOpen((v) => !v)} className="relative h-11 w-11" aria-label="Switch account">
-          <Image src={profile} alt="" width={44} height={44} className="rounded-[22%]" unoptimized />
-          <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-sidebar" style={{ background: color }} />
-        </button>
-        {open && <AccountPopover onClose={() => setOpen(false)} direction="right" />}
+        <UserMenu size={44} side="right" />
       </div>
     </aside>
   );
@@ -83,7 +81,7 @@ const BottomNav = observer(function BottomNav() {
   const item = 'flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl py-2 text-[10px] font-medium tracking-tight';
   return (
     <nav className="mobile-nav md:hidden flex shrink-0 items-stretch bg-sidebar px-1 pt-1.5" aria-label="Main">
-      {NAV.map(({ title, url, icon: Icon }) => (
+      {NAV.filter((n) => !n.desktopOnly).map(({ title, url, icon: Icon }) => (
         <Link
           key={url}
           href={url}
@@ -95,13 +93,8 @@ const BottomNav = observer(function BottomNav() {
         </Link>
       ))}
       <NotificationBell direction="up" />
-      <button type="button" onClick={() => setOpen((v) => !v)} className={cn(item, 'text-muted-foreground')} aria-label="Switch account">
-        <span className="relative">
-          <Image src={profile} alt="" width={24} height={24} className="-my-0.5 rounded-[22%]" unoptimized />
-          <span className="absolute -bottom-0.5 -right-1 h-2 w-2 rounded-full" style={{ background: color }} />
-        </span>
-        <span>Switch</span>
-      </button>
+      {/* Phones have no logo in view, so the switcher is an item in this menu. */}
+      <UserMenu size={24} side="top" className={cn(item, 'text-muted-foreground')} label="Account" onSwitchAccount={() => setOpen(true)} accountColor={color} />
       {open && <AccountPopover onClose={() => setOpen(false)} direction="up" />}
     </nav>
   );
