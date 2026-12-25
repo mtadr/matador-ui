@@ -1,12 +1,12 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, Coffee, FileText, Radio, Search, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Coffee, Radio, Search, X } from 'lucide-react';
 import { AuditLogSidebar } from '@/components/audit-log-sidebar';
 import { FullPageView } from '@/components/full-page-view';
 import { FlowFeed, type Feed } from '@/components/kit/flow-feed';
 import { SignalView } from '@/components/kit/signal-view';
-import { SignalDetailPhoneHeader, SignalHeaderChips } from '@/components/signal-detail-header';
+import { AuditLogButton, SignalDetailPhoneHeader, SignalHeaderChips } from '@/components/signal-detail-header';
 import { NotificationItem } from '@/components/signal-item';
 import { Button } from '@/components/ui/button';
 import { isAbortError, useAbortableFetch } from '@/hooks/useAbortableFetch';
@@ -96,6 +96,7 @@ export function FlowPage() {
   const term = search.trim().toLowerCase();
   const shown = signals.filter((s) => [s.ticker, s.comment, s.channel_name, s.action].some((v) => v?.toLowerCase().includes(term)));
   const signal = signals.find((s) => s.id === selected);
+  const auditHasError = signal?.audit.some((row) => row.is_error) ?? false;
   const pickDay = (next: string | null) => {
     setSelected(null);
     setDay(next);
@@ -110,7 +111,7 @@ export function FlowPage() {
         {signal ? (
           <>
             <div className="sticky top-0 z-10 bg-background">
-              <SignalDetailPhoneHeader notification={signal} auditOpen={auditOpen} onBack={() => setSelected(null)} onOpenAudit={() => setAuditOpen(true)} />
+              <SignalDetailPhoneHeader notification={signal} auditOpen={auditOpen} auditHasError={auditHasError} onBack={() => setSelected(null)} onOpenAudit={() => setAuditOpen(true)} />
             </div>
             <div className="p-4">{detail}</div>
           </>
@@ -145,9 +146,7 @@ export function FlowPage() {
             <>
               <div className="flex items-start justify-between gap-3 px-8 pb-2 pt-3">
                 <SignalHeaderChips notification={signal} />
-                <Button variant={auditOpen ? 'default' : 'secondary'} size="sm" onClick={() => setAuditOpen(true)} className="h-7 shrink-0 rounded-[10px] px-2.5 text-xs">
-                  <FileText className="mr-1 h-3.5 w-3.5" aria-hidden="true" />Audit log
-                </Button>
+                <AuditLogButton label="Audit log" open={auditOpen} hasError={auditHasError} onClick={() => setAuditOpen(true)} className="h-7 px-2.5" />
               </div>
               <div className="p-6 pt-4 md:px-8">{detail}</div>
             </>

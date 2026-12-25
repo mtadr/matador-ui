@@ -1,7 +1,6 @@
 "use client"
 
 import React from "react"
-import { FileText } from "lucide-react"
 import type { SignalOutcome, SignalOutcomeTone } from "@/lib/kit/signals"
 
 /** Tint fills, the same recipes the order badges below the line use. */
@@ -17,17 +16,16 @@ interface SignalOutcomeLineProps {
   outcome: SignalOutcome | null
   /** Orders or the audit trail are still loading — show a quiet placeholder. */
   loading?: boolean
-  /** Opens the Audit log panel; the link is omitted when not provided. */
-  onOpenAudit?: () => void
 }
 
 /**
  * One line that says what happened to a signal: a tint chip ("Filled",
  * "Resting", "Skipped", "Not traded", "Failed") and a sentence with the
- * reason,
- * plus a link into the audit trail that holds the full record.
+ * reason.
+ * The full record is behind the header's Audit log button, the only one on the
+ * page.
  */
-export function SignalOutcomeLine({ outcome, loading = false, onOpenAudit }: SignalOutcomeLineProps) {
+export function SignalOutcomeLine({ outcome, loading = false }: SignalOutcomeLineProps) {
   if (loading || !outcome) {
     return (
       <div
@@ -58,17 +56,6 @@ export function SignalOutcomeLine({ outcome, loading = false, onOpenAudit }: Sig
       >
         {outcome.detail}
       </span>
-      {onOpenAudit && (
-        <button
-          type="button"
-          onClick={onOpenAudit}
-          className="ml-auto shrink-0 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-semibold text-muted-foreground hover:text-foreground hover:bg-hover transition-colors"
-          aria-label="Open the audit log for this signal"
-        >
-          <FileText className="h-3.5 w-3.5" aria-hidden="true" />
-          Audit log
-        </button>
-      )}
     </div>
   )
 }

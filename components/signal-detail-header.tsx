@@ -1,6 +1,6 @@
 "use client"
 
-import { ChevronLeft, FileText } from "lucide-react";
+import { AlertCircle, ChevronLeft, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { convertUTCtoEastern } from "@/utils/date-utils";
 import { formatBarInterval } from "@/utils/format-utils";
@@ -55,15 +55,44 @@ export function SignalHeaderChips({ notification }: { notification: HeaderSignal
   );
 }
 
+interface AuditLogButtonProps {
+  label: string;
+  open: boolean;
+  /** The signal, or the entry it is paired with, recorded an error: turn red. */
+  hasError: boolean;
+  onClick: () => void;
+  className?: string;
+}
+
+export function AuditLogButton({ label, open, hasError, onClick, className = "" }: AuditLogButtonProps) {
+  const Icon = hasError ? AlertCircle : FileText;
+  const errorTint = "bg-[rgba(251,113,133,0.14)] text-destructive hover:bg-[rgba(251,113,133,0.22)]";
+  return (
+    <Button
+      variant={open && !hasError ? "default" : "secondary"}
+      size="sm"
+      onClick={onClick}
+      data-audit-error={hasError || undefined}
+      aria-label={hasError ? `${label}: errors recorded` : undefined}
+      title={hasError ? "This signal hit an error. Open the log to see it." : undefined}
+      className={`rounded-[10px] shrink-0 text-xs ${hasError ? errorTint : ""} ${className}`}
+    >
+      <Icon className="h-3.5 w-3.5 mr-1" aria-hidden="true" />
+      {label}
+    </Button>
+  );
+}
+
 interface PhoneHeaderProps {
   /** Null while the opened signal loads: the buttons still render. */
   notification: HeaderSignal | null;
   auditOpen: boolean;
+  auditHasError: boolean;
   onBack: () => void;
   onOpenAudit: () => void;
 }
 
-export function SignalDetailPhoneHeader({ notification, auditOpen, onBack, onOpenAudit }: PhoneHeaderProps) {
+export function SignalDetailPhoneHeader({ notification, auditOpen, auditHasError, onBack, onOpenAudit }: PhoneHeaderProps) {
   return (
     <div data-signal-phone-header className="px-2 py-1 min-h-12 shrink-0 flex items-start gap-1">
       <Button
@@ -78,15 +107,7 @@ export function SignalDetailPhoneHeader({ notification, auditOpen, onBack, onOpe
       <div className="flex-1 min-w-0 py-1.5">
         {notification && <SignalHeaderChips notification={notification} />}
       </div>
-      <Button
-        variant={auditOpen ? "default" : "secondary"}
-        size="sm"
-        onClick={onOpenAudit}
-        className="h-10 text-xs rounded-[10px] shrink-0"
-      >
-        <FileText className="h-4 w-4 mr-1" />
-        Audit
-      </Button>
+      <AuditLogButton label="Audit" open={auditOpen} hasError={auditHasError} onClick={onOpenAudit} className="h-10" />
     </div>
   );
 }
