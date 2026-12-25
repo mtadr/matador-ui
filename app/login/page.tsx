@@ -7,12 +7,12 @@ import logo from '@/components/kit/logo.png';
 
 export const metadata: Metadata = { title: 'Sign in · Trading UI kit' };
 
-/** The picture with a line of text on one side, the form on the other. On phones the picture sits behind the form. */
+/** The picture with a line of text across two columns, the form in the third. On phones the picture sits behind the form. */
 export default function LoginPage() {
   return (
     <div className="relative flex min-h-dvh w-full bg-background">
-      <div className="absolute inset-0 overflow-hidden lg:relative lg:inset-auto lg:w-1/2">
-        <Image src={background} alt="" fill priority unoptimized className="object-cover object-[24%_50%]" />
+      <div className="absolute inset-0 overflow-hidden lg:relative lg:inset-auto lg:w-2/3">
+        <Image src={background} alt="" fill priority unoptimized className="object-cover object-[24%_50%] lg:object-[72%_50%]" />
         <div className="absolute inset-0 bg-black/80 lg:bg-black/25" />
         <div className="absolute inset-0 hidden bg-gradient-to-t from-black via-black/50 via-35% to-transparent to-70% lg:block" />
         <div className="absolute left-8 top-8 hidden items-center gap-3 lg:flex">
