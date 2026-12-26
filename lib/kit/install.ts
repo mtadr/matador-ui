@@ -12,6 +12,8 @@ export function sampleBook(): Book {
 /** How long a screen's first requests take, so its loading screen shows as it would with a real server. */
 const FIRST_LOAD_MS = 800;
 const LATER_MS = 60;
+/** A close takes a moment, so the list shows the trades closing before they leave. */
+const CLOSE_MS = 1_200;
 /** Requests sent this soon after a screen opens are its first ones. */
 const OPENING_MS = 300;
 
@@ -82,7 +84,8 @@ export function installSampleApi(): void {
     const url = new URL(request ? request.url : String(input), window.location.href);
     if (url.origin !== window.location.origin || !url.pathname.startsWith('/api/')) return network(input, init);
     const method = (init?.method ?? request?.method ?? 'GET').toUpperCase();
-    await pause(waitFor(method), init?.signal ?? request?.signal);
+    const closes = method === 'POST' && /^\/api\/positions\/.*close$/.test(url.pathname);
+    await pause(closes ? CLOSE_MS : waitFor(method), init?.signal ?? request?.signal);
     const raw = init?.body ?? (request ? await request.text() : null);
     const body = typeof raw === 'string' && raw ? JSON.parse(raw) : {};
     const response = answer(sampleBook(), method, url, body);

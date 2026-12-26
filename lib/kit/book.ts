@@ -3,7 +3,7 @@
  * in memory, so everything a visitor does lasts until the page reloads.
  */
 import type { SampleIntegration } from '@/lib/kit/integrations';
-import { MINUTE, addDays, daysBetween, etTime, marketCloseTime, todayKey, tradingDaysBefore, weekday } from '@/lib/kit/clock';
+import { MINUTE, addDays, daysBetween, etTime, isTradingDay, marketCloseTime, todayKey, tradingDaysBefore, weekday } from '@/lib/kit/clock';
 import { comboBook } from '@/lib/kit/combo';
 import {
   contractSymbol, expirations, listingOf, nearestStrike, optionQuote, parseContract, stockPrice, type Contract, type OptionKind,
@@ -580,7 +580,10 @@ export class Book {
       this.open({ account, legs, quantity, stop: null, target: null }, price, at)
     );
     const single = (symbol: string, dte: number) => (ms: number) => [[atTheMoney(symbol, 'call', ms, dte)], [atTheMoney(symbol, 'put', ms, dte)]];
+    // Three SPY trades in one account, so Portfolio can show "Close all".
     open(MAIN, 2, entry([1, 2, 3, 4], single('SPY', 24), 0.09));
+    open(MAIN, 1, entry([1, 2, 3], single('SPY', 10), -0.06));
+    open(MAIN, 3, entry([1], (ms) => [[nextDay('SPY', 'call', ms, now)], [nextDay('SPY', 'put', ms, now)]], 0.12));
     open(MAIN, 1, entry([1, 2, 3, 5], single('NVDA', 17), -0.17));
     open(MAIN, 1, entry([1, 3, 4, 5, 6], single('AAPL', 38), 0.05));
     open(SPREADS, 1, entry([1, 2, 3, 4, 5], (ms) => [verticalLegs('QQQ', 'call', 'debit', 5, ms, 28)], -0.08));
@@ -644,6 +647,20 @@ function atTheMoney(underlying: string, kind: OptionKind, ms: number, dte: numbe
   const expiration = (expirations(ms).find((e) => e.dte >= dte) ?? expirations(ms)[0]).date;
   const parts = { underlying, expiration, kind, strike: nearestStrike(underlying, stockPrice(underlying, ms)) };
   return { contract: { ...parts, symbol: contractSymbol(parts) }, side: 'long' };
+}
+
+/** A contract that expires on the next trading day after `now`, on the strike nearest a 20 delta at `ms`. */
+function nextDay(underlying: string, kind: OptionKind, ms: number, now: number): Leg {
+  let expiration = addDays(todayKey(now), 1);
+  while (!isTradingDay(expiration)) expiration = addDays(expiration, 1);
+  const { strikeStep } = listingOf(underlying)!;
+  const near = nearestStrike(underlying, stockPrice(underlying, ms));
+  const contracts = Array.from({ length: 40 }, (_, i) => {
+    const parts = { underlying, expiration, kind, strike: near + (kind === 'call' ? 1 : -1) * i * strikeStep };
+    return { ...parts, symbol: contractSymbol(parts) };
+  });
+  const miss = (c: Contract) => Math.abs(Math.abs(optionQuote(c, ms).delta) - 0.2);
+  return { contract: contracts.reduce((best, c) => (miss(c) < miss(best) ? c : best)), side: 'long' };
 }
 
 /** The contract a day trade uses: near the price, with three days or more left. */

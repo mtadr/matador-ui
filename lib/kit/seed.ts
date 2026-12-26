@@ -150,7 +150,7 @@ export const BIG_MONTH = [
 ];
 
 /**
- * The trades that are open when the kit starts. 'paper': five paper trades and
+ * The trades that are open when the kit starts. 'paper': seven paper trades and
  * one waiting order. 'all': two live ones as well. 'none': nothing is open.
  */
 export type OpenTrades = 'none' | 'paper' | 'all';

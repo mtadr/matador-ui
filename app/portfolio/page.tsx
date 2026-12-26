@@ -12,8 +12,8 @@ const LENS = { all: 'All accounts', live: 'Live accounts', paper: 'Paper account
 
 export default observer(function PortfolioPage() {
   const context = useContext(AppContext);
-  // Live has no open trades, so the page starts on its empty panels.
-  const [lens, setLens] = useState<TransactionMode>('live');
+  // Live has no open trades, so the page starts on the paper ones.
+  const [lens, setLens] = useState<TransactionMode>('paper');
   const account = context.isAllAccounts ? null : context.accountNumbers[context.selectedAccountIndex ?? 0];
   const live = useLiveHoldings(account);
   if (lens !== 'paper' && !live) return <div className="w-full p-4"><PageSkeleton statusText="Loading positions…" /></div>;

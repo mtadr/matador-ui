@@ -74,6 +74,8 @@ interface WorkingOrder {
 
 const REFRESH_MS = 15_000;
 const WORKING_REFRESH_MS = 30_000;
+/** How long a closed group takes to fade out of the list. */
+const LEAVE_MS = 300;
 const HOLDINGS_URL = '/api/paper-accounts/holdings';
 const WORKING_URL = '/api/paper-accounts/working-orders';
 
@@ -107,6 +109,8 @@ export const PaperHoldingsSection = observer(function PaperHoldingsSection({ ref
   const [holdings, setHoldings] = useState<Holding[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [closing, setClosing] = useState<string[]>([]);
+  // Closed groups fading out, just before they leave the list.
+  const [leaving, setLeaving] = useState<string[]>([]);
   const [chartOpen, setChartOpen] = useState<number[]>([]);
   const toggleChart = (id: number) => setChartOpen((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   const [workingByAccount, setWorkingByAccount] = useState<Record<string, WorkingOrder[]>>({});
@@ -238,8 +242,16 @@ export const PaperHoldingsSection = observer(function PaperHoldingsSection({ ref
     const key = `${accountNumber}-${underlying}`;
     setClosing((prev) => [...prev, key]);
     const result = await closeUnderlyingPositions(accountNumber, underlying);
-    if (result.ok) toast.success(result.message);
-    else toast.error(result.message);
+    if (result.ok) {
+      toast.success(result.message);
+      setLeaving((prev) => [...prev, key]);
+      await new Promise((resolve) => setTimeout(resolve, LEAVE_MS));
+      // Drop the rows now. The refresh below puts back any that are still open.
+      setHoldings((prev) => prev.filter((h) => `${h['account-number']}-${h['underlying-symbol'] || h.symbol}` !== key));
+      setLeaving((prev) => prev.filter((k) => k !== key));
+    } else {
+      toast.error(result.message);
+    }
     setClosing((prev) => prev.filter((k) => k !== key));
     refresh();
   };
@@ -348,7 +360,11 @@ export const PaperHoldingsSection = observer(function PaperHoldingsSection({ ref
                   const key = `${accountNumber}-${underlying}`;
                   const isClosing = closing.includes(key);
                   return (
-                    <div key={underlying} className="bg-elevated rounded-[14px] px-3.5 py-3 space-y-2">
+                    <div
+                      key={underlying}
+                      aria-busy={isClosing}
+                      className={`bg-elevated rounded-[14px] px-3.5 py-3 space-y-2 transition-all duration-300 motion-reduce:transition-none ${leaving.includes(key) ? 'scale-95 opacity-0' : ''}`}
+                    >
                       <div className="flex items-center justify-between">
                         <span className="text-sm font-bold">{underlying}</span>
                         <Button
@@ -358,7 +374,9 @@ export const PaperHoldingsSection = observer(function PaperHoldingsSection({ ref
                           className="h-7 px-2 text-xs font-semibold text-primary hover:text-primary"
                           disabled={isClosing}
                         >
-                          {isClosing ? 'Closing…' : 'Close'}
+                          {isClosing
+                            ? <><Loader2 className="mr-1 h-3 w-3 animate-spin" />Closing…</>
+                            : symbolRows.length > 1 ? `Close all ${symbolRows.length}` : 'Close'}
                         </Button>
                       </div>
                       <div className="space-y-1">
@@ -371,7 +389,13 @@ export const PaperHoldingsSection = observer(function PaperHoldingsSection({ ref
                             onClosed={refresh}
                           />
                         ) : (
-                          <HoldingRow key={h.id} holding={h} onClose={() => requestClose(accountNumber, underlying)} closing={isClosing} />
+                          <HoldingRow
+                            key={h.id}
+                            holding={h}
+                            // With several rows, "Close all" is the one way out: a close reaches every row of the symbol.
+                            onClose={symbolRows.length > 1 ? undefined : () => requestClose(accountNumber, underlying)}
+                            closing={isClosing}
+                          />
                         ))}
                       </div>
                     </div>
@@ -433,7 +457,7 @@ export const PaperHoldingsSection = observer(function PaperHoldingsSection({ ref
   );
 });
 
-function HoldingRow({ holding: h, onClose, closing }: { holding: Holding; onClose: () => void; closing: boolean }) {
+function HoldingRow({ holding: h, onClose, closing }: { holding: Holding; onClose?: () => void; closing: boolean }) {
   const isOption = h['instrument-type'] === 'Equity Option';
   const parsed = isOption ? parseOptionSymbol(h.symbol) : null;
   const isShort = String(h['cost-effect']).toLowerCase() === 'credit';
@@ -461,7 +485,7 @@ function HoldingRow({ holding: h, onClose, closing }: { holding: Holding; onClos
     <div className="flex items-center justify-between gap-2">
       <Link
         href={href}
-        className="-mx-2 flex-1 min-w-0 space-y-1 rounded-lg px-2 py-2 transition-colors hover:bg-hover"
+        className={`-mx-2 flex-1 min-w-0 space-y-1 rounded-lg px-2 py-2 transition hover:bg-hover ${closing ? 'pointer-events-none opacity-50' : ''}`}
         title="Open on Trade"
       >
         <div className="flex items-center gap-1.5 flex-wrap">
@@ -487,6 +511,7 @@ function HoldingRow({ holding: h, onClose, closing }: { holding: Holding; onClos
               {h.dte} DTE
             </span>
           )}
+          {closing && <span className="text-micro font-semibold uppercase tracking-[0.06em] text-amber-500">Closing…</span>}
         </div>
         <div className="flex items-center gap-x-3 gap-y-1 flex-wrap text-xs text-muted-foreground">
           <span className="font-mono">
@@ -532,17 +557,19 @@ function HoldingRow({ holding: h, onClose, closing }: { holding: Holding; onClos
           )}
         </div>
       </Link>
-      <Button
-        onClick={onClose}
-        size="sm"
-        variant="ghost"
-        className="h-10 w-10 p-0 shrink-0 text-muted-foreground hover:text-destructive"
-        disabled={closing}
-        title="Close all positions on this underlying"
-        aria-label="Close all positions on this underlying"
-      >
-        <X className="h-4 w-4" />
-      </Button>
+      {onClose && (
+        <Button
+          onClick={onClose}
+          size="sm"
+          variant="ghost"
+          className="h-10 w-10 p-0 shrink-0 text-muted-foreground hover:text-destructive"
+          disabled={closing}
+          title="Close this position"
+          aria-label="Close this position"
+        >
+          <X className="h-4 w-4" />
+        </Button>
+      )}
     </div>
   );
 }

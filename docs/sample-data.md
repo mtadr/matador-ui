@@ -57,8 +57,9 @@ chat's channel. The rest resets when you reload.
   so some win and some lose.
 - Nine journal notes on the recent days, and the trades match them. Older months
   have general ones (`OLDER_NOTES`).
-- Five open paper trades and one order that waits for its price. Live has none, so
-  Portfolio opens on its empty panels. Set `START_WITH_OPEN_TRADES` in `seed.ts` to
+- Seven open paper trades and one order that waits for its price. Three are on SPY,
+  one of them a 20 delta contract that expires on the next trading day, so
+  Portfolio can show **Close all**. Live has none, so Portfolio opens on Paper. Set `START_WITH_OPEN_TRADES` in `seed.ts` to
   `'all'` for two live ones as well, or to `'none'`.
 - The Trade page opens on SPY with six symbols to click (`TRADE_PAGE` in `seed.ts`).
   Any other symbol of up to six letters gets its own made-up price, chart and

@@ -7,7 +7,7 @@ import { DAY, addDays, etTime, isTradingDay, marketCloseTime, todayKey, tradingD
 import { briefingTime, dailyBriefing, researchDays } from '@/lib/kit/briefing';
 import { earningsCalendar, economicCalendar, publishedReports, upcomingEvents } from '@/lib/kit/events';
 import { FLOW_CHANNELS, flowFeed } from '@/lib/kit/flow';
-import { LISTINGS, optionLadder, stockPrice } from '@/lib/kit/market';
+import { LISTINGS, optionLadder, optionQuote, stockPrice } from '@/lib/kit/market';
 import { LIVE, TRADE_PAGE } from '@/lib/kit/seed';
 import { redeemLink, requestLink } from '@/lib/kit/session';
 import { flowSignals, sampleTrades, type FlowSignal } from '@/lib/kit/signals';
@@ -153,7 +153,7 @@ test('the sample book builds, stays modest and adds up on any date', () => {
   for (let i = 0; i < 12; i++) {
     const now = Date.parse('2027-01-01T15:00:00Z') + i * 31.3 * DAY;
     const book = new Book(now, 'all');
-    assert.equal(book.positions.length, 7);
+    assert.equal(book.positions.length, 9);
     for (const p of book.positions) {
       const gain = profitOf(p, exitPrice(p.legs, now)) / capitalOf(p.legs, p.openPrice, p.quantity);
       assert.ok(Math.abs(gain) < 0.6, `${p.legs[0].contract.symbol} is ${gain} at ${new Date(now).toISOString()}`);
@@ -280,7 +280,7 @@ test('live and paper money stay apart, and the live account only shows its numbe
   assert.equal(value, book.equity(LIVE));
   assert.ok(Math.abs((await call(book, 'GET', 'liquidity?mode=live')).body.at(-1).close - value) < 1);
   assert.equal((await call(book, 'GET', 'positions?is_live=true')).body.positions.length, 2);
-  assert.equal((await call(book, 'GET', 'positions?is_live=false')).body.positions.length, 5);
+  assert.equal((await call(book, 'GET', 'positions?is_live=false')).body.positions.length, 7);
 
   book.scope = MAIN;
   assert.deepEqual((await call(book, 'GET', 'liquidity?mode=live')).body, []);
@@ -341,11 +341,27 @@ test('the feed has every channel, only past posts, and steps by trading day', ()
   assert.ok(half.messages.filter((m) => m.channel !== 'newsroom').every((m) => Date.parse(m.posted_at) < etTime('2026-12-24', '13:00')));
 });
 
+test('one account holds three SPY trades, one of them next-day at about a 20 delta, and Close all closes them', async () => {
+  for (let i = 0; i < 40; i++) {
+    const now = Date.parse('2026-12-21T15:00:00Z') + i * DAY;
+    const spy = new Book(now).positions.filter((p) => p.account === MAIN && p.legs[0].contract.underlying === 'SPY');
+    assert.equal(spy.length, 3);
+    const next = spy.map((p) => ({ p, c: p.legs[0].contract })).sort((a, b) => a.c.expiration.localeCompare(b.c.expiration))[0];
+    assert.ok(next.c.expiration > todayKey(now) && Date.parse(next.c.expiration) - Date.parse(todayKey(now)) <= 5 * DAY);
+    const delta = Math.abs(optionQuote(next.c, next.p.openedAt).delta);
+    assert.ok(delta > 0.12 && delta < 0.28, `delta ${delta} on ${todayKey(now)}`);
+  }
+  const book = new Book();
+  const before = book.positions.length;
+  await call(book, 'POST', 'positions/close', { accountNumber: MAIN, symbol: 'SPY' });
+  assert.equal(book.positions.length, before - 3);
+});
+
 test('the Trade page starts with paper trades, and the live account with none', async () => {
   const book = new Book();
   const holdings = async (from: Book, kind: string) => (await call(from, 'GET', `paper-accounts/holdings?kind=${kind}`)).body.holdings;
   assert.deepEqual(await holdings(book, 'live'), []);
-  assert.equal((await call(book, 'GET', 'positions?is_live=false')).body.positions.length, 5);
+  assert.equal((await call(book, 'GET', 'positions?is_live=false')).body.positions.length, 7);
   assert.ok(book.positions.some((p) => p.legs[0].contract.underlying === TRADE_PAGE.symbol));
   assert.equal(book.orders.length, 1);
   assert.ok(TRADE_PAGE.recents.every((symbol) => LISTINGS[symbol]));

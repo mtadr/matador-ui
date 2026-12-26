@@ -66,7 +66,7 @@ export function ClosePositionsDialog({
         <div className="flex justify-end gap-2">
           <Button variant="outline" onClick={onCancel}>Keep</Button>
           <Button variant="destructive" onClick={() => pending && onConfirm(pending)}>
-            Close {pending?.underlying}
+            {count > 1 ? `Close all ${count}` : `Close ${pending?.underlying}`}
           </Button>
         </div>
       </DialogContent>

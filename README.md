@@ -63,11 +63,11 @@ no email, and your address stays in your browser. Log out from the profile pictu
 Then a short setup asks how much you have traded, and lets you pick a broker. The
 connection is pretend: the kit contacts no broker and never asks for a password.
 
-1. **Trade.** It opens on SPY, with five sample trades in the list on the left.
+1. **Trade.** It opens on SPY, with seven sample trades in the list on the left.
    Click one, or click a price in the table. Click **Order**, then
    **Confirm**. Click **Spread** to trade two contracts as one.
-2. **Portfolio.** It opens on Live, which is empty. Click **Paper** for the sample
-   trades and yours. They move, and you can close them. To start with none, set
+2. **Portfolio.** It opens on Paper, with the sample trades and yours. They move, and you
+   can close them. **Close all** closes every trade on one symbol. To start with none, set
    `START_WITH_OPEN_TRADES` to `'none'` in `lib/kit/seed.ts`.
 3. **Dashboard.** See your days on the calendar. Click a day to see its trades
    and write a note. Under Timeline, click **Replay** to watch a trade play back.
