@@ -23,3 +23,5 @@ SOFTWARE.
 ## Not included
 
 The Matador name and logo, including the bull and bear pictures and the login page's background, are not part of the Software and are not licensed with it.
+
+The broker names on the setup page are trademarks of their owners. They are not licensed here, and their owners did not make or approve the Software.

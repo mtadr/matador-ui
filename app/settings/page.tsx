@@ -2,7 +2,8 @@
 
 import { Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ChartCandlestick, CreditCard, User, type LucideIcon } from 'lucide-react';
+import { ChartCandlestick, CreditCard, User, Waypoints, type LucideIcon } from 'lucide-react';
+import { IntegrationsSection } from '@/components/integrations-section';
 import { BillingTab } from '@/components/kit/settings/billing-tab';
 import { ProfileTab } from '@/components/kit/settings/profile-tab';
 import { TradingTab } from '@/components/kit/settings/trading-tab';
@@ -10,6 +11,7 @@ import { ScrollStrip } from '@/components/ui/scroll-strip';
 
 const TABS: Array<{ id: string; label: string; icon: LucideIcon; Panel: () => React.ReactNode }> = [
   { id: 'profile', label: 'Personal Profile', icon: User, Panel: ProfileTab },
+  { id: 'integrations', label: 'Integrations', icon: Waypoints, Panel: IntegrationsSection },
   { id: 'trading', label: 'Trading', icon: ChartCandlestick, Panel: TradingTab },
   { id: 'billing', label: 'Billing', icon: CreditCard, Panel: BillingTab },
 ];

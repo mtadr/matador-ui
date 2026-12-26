@@ -4,7 +4,7 @@
  * the dashboard. Every day also has a few signals that were skipped and one
  * whose order was rejected.
  */
-import { isCredit, type Book, type TransactionRow } from '@/lib/kit/book';
+import { capitalOf, isCredit, type Book, type TransactionRow } from '@/lib/kit/book';
 import { MINUTE, addDays, etTime, marketCloseTime, todayKey, tradingDaysBefore } from '@/lib/kit/clock';
 import { latestFlowDay } from '@/lib/kit/flow';
 import { optionLadder, stockPrice } from '@/lib/kit/market';
@@ -59,21 +59,27 @@ const fillOf = (t: TransactionRow): Fill => ({
   quantity: Number(t.quantity), price: Number(t.price), at: Date.parse(t['executed-at']),
 });
 
+/** Two rows of the transaction list as one trade. */
+export function tradeOf(id: number, opened: TransactionRow, closed: TransactionRow, book: Book): ClosedTrade {
+  const [open, close] = [fillOf(opened), fillOf(closed)];
+  const sign = opened.action.startsWith('Sell') ? -1 : 1;
+  const multiplier = opened['instrument-type'] === 'Equity' ? 1 : 100;
+  const legs = book.legsOf(open.symbol);
+  const cost = Number(opened['capital-reserve'] ?? (legs.length > 0 ? capitalOf(legs, open.price, open.quantity) : open.price * open.quantity));
+  return { id, open, close, cost, pnl: Math.round((close.price - open.price) * sign * open.quantity * multiplier * 100) / 100 };
+}
+
 /** The closed trades the book started with. A sample trade is written open first, then its close. */
 export function sampleTrades(book: Book): ClosedTrade[] {
   const rows = book.transactions.slice(0, book.historyLength);
   return rows.flatMap((t, i) => {
     const next = rows[i + 1];
     if (!t.action.endsWith('Open') || !next?.action.endsWith('Close') || next.symbol !== t.symbol) return [];
-    const [open, close] = [fillOf(t), fillOf(next)];
-    const sign = t.action.startsWith('Sell') ? -1 : 1;
-    const multiplier = t['instrument-type'] === 'Equity' ? 1 : 100;
-    const cost = Number(t['capital-reserve'] ?? open.price * open.quantity * multiplier);
-    return [{ id: 10_000 + i, open, close, cost, pnl: Math.round((close.price - open.price) * sign * open.quantity * multiplier * 100) / 100 }];
+    return [tradeOf(10_000 + i, t, next, book)];
   });
 }
 
-const sampleSignalFor = (fill: Fill): SampleSignal | undefined => SIGNALS.find((s) => s.legs[fill.mode]?.account === fill.account && s.symbols.includes(fill.underlying));
+export const sampleSignalFor = (fill: Fill): SampleSignal | undefined => SIGNALS.find((s) => s.legs[fill.mode]?.account === fill.account && s.symbols.includes(fill.underlying));
 
 /** What happened to a signal, for the line at the top of its details. */
 export interface SignalOutcome {

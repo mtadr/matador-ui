@@ -2,6 +2,7 @@
 
 import { Actions, Choices, Inputs } from '@/components/kit/gallery/controls';
 import { Charts, Rows, States } from '@/components/kit/gallery/data';
+import { Chat } from '@/components/kit/gallery/chat';
 import { Colors, Labels, Type } from '@/components/kit/gallery/foundations';
 import { Overlays } from '@/components/kit/gallery/overlays';
 import { Replay } from '@/components/kit/gallery/replay';
@@ -18,6 +19,7 @@ const SECTIONS = [
   { id: 'states', title: 'Empty, loading and error', body: States },
   { id: 'charts', title: 'Charts', body: Charts },
   { id: 'replay', title: 'Trade replay', body: Replay },
+  { id: 'chat', title: 'AI chat', body: Chat },
 ];
 
 /** Every building block on one page. Each box names the file its part lives in. */

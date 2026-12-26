@@ -1,7 +1,8 @@
 # The sample data
 
-All of it is made in the browser when the page loads. Nothing is saved, and
-nothing is sent anywhere.
+All of it is made in the browser when the page loads. Nothing is sent anywhere.
+Your browser keeps three small things: who is signed in, the setup answers and the
+chat's channel. The rest resets when you reload.
 
 ## The files
 
@@ -22,6 +23,13 @@ nothing is sent anywhere.
 | `signal-audit.ts` | The steps in a signal's audit log, with made-up names and data |
 | `rules.ts` | The Entry checks and Watchdog rules, their histories and the market mood gauge |
 | `automation-api.ts` | Saves changes to channels, signals and rules |
+| `activity.ts` | The Activity page's rows, and the most money in use on a day |
+| `chat.ts` | The AI chat's scripted answers, and the events a real assistant would send |
+| `chat-history.ts` | The finished conversation on the Components page |
+| `order-preview.ts` | Checks an order before it is placed, for the ticket and the chat |
+| `integrations.ts` | Saves outgoing webhook addresses. Nothing is sent |
+| `brokers.ts` | The brokers on the setup page, with stand-in marks and made-up accounts |
+| `onboarding.ts` | Remembers the setup answers in this browser |
 | `clock.ts` | New York time, trading days, session hours |
 | `seed.ts` | What the kit starts with. Change this file to tell your own story |
 | `views.ts` | Turns the book into the shapes the screens read |

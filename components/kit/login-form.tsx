@@ -8,6 +8,7 @@ import { useSession } from '@/components/kit/use-session';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { readOnboarding } from '@/lib/kit/onboarding';
 
 async function post<T>(path: string, body: Record<string, string>): Promise<T> {
   const res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -28,7 +29,7 @@ export function LoginForm() {
   const used = useRef<string | null>(null);
 
   useEffect(() => {
-    if (session) router.replace('/dashboard');
+    if (session) router.replace(readOnboarding() ? '/dashboard' : '/onboarding');
   }, [session, router]);
 
   useEffect(() => {

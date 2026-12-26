@@ -37,6 +37,25 @@ const pause = (ms: number, signal?: AbortSignal | null) => new Promise<void>((re
   signal?.addEventListener('abort', () => { clearTimeout(timer); abort(); }, { once: true });
 });
 
+/** Lets a screen stop an answer that is still arriving. */
+function stoppable(response: Response, signal?: AbortSignal | null): Response {
+  if (!signal || !response.body || !response.headers.get('Content-Type')?.startsWith('text/event-stream')) return response;
+  const reader = response.body.getReader();
+  const stopped = () => new DOMException('The request was canceled', 'AbortError');
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      signal.addEventListener('abort', () => { controller.error(stopped()); void reader.cancel(); }, { once: true });
+    },
+    async pull(controller) {
+      const { done, value } = await reader.read();
+      if (signal.aborted) return;
+      if (done) controller.close();
+      else controller.enqueue(value);
+    },
+  });
+  return new Response(body, { headers: response.headers });
+}
+
 /** Fired on `window` after an order, a fill, a close or a cash move. */
 export const BOOK_CHANGED = 'uikit:book-changed';
 
@@ -68,7 +87,7 @@ export function installSampleApi(): void {
     const body = typeof raw === 'string' && raw ? JSON.parse(raw) : {};
     const response = answer(sampleBook(), method, url, body);
     setTimeout(announceChanges);
-    return response;
+    return stoppable(response, init?.signal ?? request?.signal);
   };
   // Resting orders, stops and targets are checked even while no screen asks.
   announced = sampleBook().version;

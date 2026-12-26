@@ -2,9 +2,9 @@
 
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
-import { BadgeCheck, BookOpen, CreditCard, Gauge, LogOut, Repeat, Settings, Sparkles, type LucideIcon } from 'lucide-react';
+import { BadgeCheck, BookOpen, CreditCard, Gauge, Landmark, LogOut, Repeat, Settings, Sparkles, type LucideIcon } from 'lucide-react';
 import profile from '@/components/kit/profile.png';
-import { NAV } from '@/components/kit/nav';
+import { NAV, toggleChat } from '@/components/kit/nav';
 import { useSession } from '@/components/kit/use-session';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils';
 
 const LINKS: Array<{ title: string; url: string; icon: LucideIcon }> = [
   { title: 'Account', url: '/settings?tab=profile', icon: BadgeCheck },
+  { title: 'Connect a broker', url: '/onboarding?step=broker', icon: Landmark },
   { title: 'Billing', url: '/settings?tab=billing', icon: CreditCard },
   { title: 'Settings', url: '/settings?tab=trading', icon: Settings },
   { title: 'Metrics', url: '/metrics', icon: Gauge },
@@ -66,6 +67,7 @@ export function UserMenu({ size, side, className, label, onSwitchAccount, accoun
         {onSwitchAccount && (
           <>
             {item('Switch account', Repeat, onSwitchAccount)}
+            {item('AI chat', Sparkles, toggleChat)}
             {NAV.filter((n) => n.desktopOnly).map(({ title, url, icon }) => item(title, icon, () => router.push(url)))}
             <DropdownMenuSeparator />
           </>

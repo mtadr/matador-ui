@@ -4,10 +4,11 @@ import { useEffect, useRef } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { Sparkles } from 'lucide-react';
 import { observer } from 'mobx-react-lite';
 import { AccountPopover, useAccountSwitcher } from '@/components/kit/account-popover';
 import logo from '@/components/kit/logo.png';
-import { NAV, isActivePath } from '@/components/kit/nav';
+import { NAV, isActivePath, toggleChat } from '@/components/kit/nav';
 import { NotificationBell } from '@/components/kit/notification-bell';
 import { UserMenu } from '@/components/kit/user-menu';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -64,6 +65,14 @@ const LeftRail = observer(function LeftRail() {
             <TooltipContent side="right">{title}</TooltipContent>
           </Tooltip>
         ))}
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button type="button" onClick={toggleChat} aria-label="AI chat" className="flex h-11 w-11 items-center justify-center rounded-xl bg-[rgba(62,215,140,0.10)] text-primary transition-colors hover:bg-[rgba(62,215,140,0.18)]">
+              <Sparkles className="h-5 w-5" />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="right">AI chat (⌘K)</TooltipContent>
+        </Tooltip>
       </nav>
       <div className="flex flex-col items-center gap-2 pb-3">
         <NotificationBell direction="right" />

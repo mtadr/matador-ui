@@ -4,14 +4,18 @@
  * paths and drop `installSampleApi()` from components/kit/app-root.tsx.
  */
 import { channelFields, changeRule, createRule, createSignal, deleteRule, listRules, listSignals, saveChannel, switchSignal } from '@/lib/kit/automation-api';
+import { closedTrades, dayActivity, peakCapital, tradeById } from '@/lib/kit/activity';
 import { Book, BookError, contractOf, spreadOf, type Leg, type Order, type Position } from '@/lib/kit/book';
 import { DAY, MINUTE, addDays, etTime, isTradingDay, sessionToday, todayKey } from '@/lib/kit/clock';
 import { briefingTime, dailyBriefing } from '@/lib/kit/briefing';
 import { earningsCalendar, publishedReports } from '@/lib/kit/events';
 import { flowFeed } from '@/lib/kit/flow';
-import { LISTINGS, candles, listingOf, optionHistory, optionLadder, optionQuote, priceLevels, stockPrice } from '@/lib/kit/market';
+import { LISTINGS, candles, expirations, listingOf, nearestStrike, optionHistory, optionLadder, optionQuote, priceLevels, stockPrice } from '@/lib/kit/market';
 import { readSession, redeemLink, requestLink, signOut } from '@/lib/kit/session';
 import { archiveSignal, restoreSignal } from '@/lib/kit/archived-signals';
+import { removeIntegration, saveIntegration } from '@/lib/kit/integrations';
+import { streamChat, streamReview } from '@/lib/kit/chat';
+import { previewById, previewOrder, takePreview } from '@/lib/kit/order-preview';
 import { flowSignals } from '@/lib/kit/signals';
 import { accountsInView, balanceHistory, holdingRow, openRow, orderRow, quoteRow, sum, type Lens } from '@/lib/kit/views';
 import { getAllMarketHolidays } from '@/lib/marketHours';
@@ -44,41 +48,8 @@ function listed(raw: string | null): string {
   return symbol;
 }
 
-/** Previews waiting to be placed, by id. */
-const previews = new Map<string, { account: string; side: 'buy' | 'sell'; legs: Leg[] }>();
-
-function accountFrom(book: Book, body: Body): string {
-  const channel = book.channels.find((c) => c.code === body.channel_code);
-  return channel?.account_number ?? (text(body.channel_code).replace(/^account:/, '') || text(body.account_number));
-}
-
-const preview: Handler = ({ book, body }) => {
-  const intent = body.intent as Body;
-  const account = book.paperAccount(accountFrom(book, body)).number;
-  const symbols = Array.isArray(intent.leg_occ_symbols) ? intent.leg_occ_symbols.map(String) : [text(intent.occ_symbol)];
-  const contracts = symbols.map(contractOf);
-  if (contracts.some((c) => c.expiration <= todayKey())) throw new BookError('Same-day contracts are off: pick an expiration at least 1 day out.');
-  const legs: Leg[] = contracts.map((contract) => ({ contract, side: 'long' }));
-  if (legs.length === 2) sideLegs(legs, text(intent.structure));
-  const id = `preview-${book.nextId()}`;
-  const side = legs.length === 1 && intent.side === 'sell' ? 'sell' : 'buy';
-  previews.set(id, { account, side, legs });
-  const quantity = Number(intent.quantity) || 1;
-  return { success: true, preview: { preview_id: id, symbol: contracts[0].underlying, instrument: 'option', side, quantity, entry: { price_strategy: 'midpoint', limit_price: 0 }, bracket: {}, est_total_cost: 0 } };
-};
-
-/** Marks which leg is short, so the pair makes the spread the ticket named. */
-function sideLegs(legs: Leg[], name: string): void {
-  const [low, high] = [...legs].sort((a, b) => a.contract.strike - b.contract.strike);
-  const longIsLow = name === 'bull_call' || name === 'bull_put';
-  (longIsLow ? high : low).side = 'short';
-  if (spreadOf(legs)?.name !== name) throw new BookError('These two contracts do not make that spread');
-}
-
 const place: Handler = ({ book, body }) => {
-  const order = previews.get(text(body.preview_id));
-  if (!order) throw new BookError('This preview expired. Try the order again.');
-  previews.delete(text(body.preview_id));
+  const order = takePreview(text(body.preview_id));
   const o = (body.overrides ?? {}) as Body;
   const quantity = Math.trunc(Number(o.quantity));
   const limit = Number(o.limit_price);
@@ -94,6 +65,53 @@ const place: Handler = ({ book, body }) => {
   book.place({ account: order.account, legs: order.legs, quantity, stop: optionalPrice(o.stop_loss_price), target: optionalPrice(o.take_profit_price) }, limit);
   return done;
 };
+
+/** Buys one at-the-money contract at the ask: a call for a long signal, a put for a short one. */
+const enterPosition: Handler = ({ book, body }) => {
+  const signal = (body.notification ?? {}) as Body;
+  const intent = { symbol: listed(text(signal.ticker)), option_type: signal.action === 'sell' ? 'put' : 'call', price_strategy: 'ask' };
+  const order = previewOrder(book, { channel_code: body.channel_code, intent });
+  const { account, legs } = takePreview(order.preview_id);
+  book.place({ account, legs, quantity: 1, stop: null, target: null }, order.entry.limit_price);
+  return { success: true, message: 'Order submitted' };
+};
+
+/** Closes what the chat's close card listed. */
+const closeFromChat: Handler = ({ book, body }) => {
+  const open = book.positions.filter((p) => p.legs[0].contract.underlying === body.symbol && book.account(p.account).kind === 'paper');
+  if (open.length === 0) throw new BookError(`You have no open paper trades in ${text(body.symbol)}.`);
+  open.forEach((p) => book.close(p.id));
+  return { success: true, notification_id: book.nextId() };
+};
+
+const chain: Handler = ({ query }) => {
+  const symbol = listed(query.get('symbol'));
+  const dates = expirations();
+  const wanted = Number(query.get('expiration_days')) || 4;
+  const expiration = (dates.find((e) => e.dte >= wanted) ?? dates[0]).date;
+  const count = (Number(query.get('strike_count')) || 7) | 1;
+  const step = listingOf(symbol)!.strikeStep;
+  const center = nearestStrike(symbol, stockPrice(symbol, Date.now()));
+  const target = Number(query.get('target_price'));
+  const offset = target > 0 ? Math.round((target - center) / step) : 0;
+  const { rows } = optionLadder(symbol, { strikes: count, expiration, offset });
+  return {
+    options: rows.flatMap(({ strike, call, put }) => ([['call', call], ['put', put]] as const).map(([kind, side]) => ({
+      symbol: side.occSymbol, option_type: kind, strike_price: strike, bid: side.bid, ask: side.ask, streamer_symbol: side.occSymbol,
+    }))),
+  };
+};
+
+/** Bid, ask and mark for a stock or one option contract. */
+function priceNow(raw: string) {
+  const symbol = raw.trim().toUpperCase();
+  if (/\d/.test(symbol)) {
+    const contract = contractOf(symbol);
+    return quoteRow(contract.symbol, contract);
+  }
+  const quote = sharesQuote(listed(symbol), Date.now());
+  return { symbol, ...quote, last: quote.mark };
+}
 
 const transactions: Handler = ({ book, query }) => {
   const from = Date.parse(query.get('start-at') ?? '') || 0;
@@ -226,15 +244,29 @@ function chartStart(from: number): number {
   return etTime(day, '09:30');
 }
 
+/** Prices over time for an open trade, a contract, a spread or shares. */
+function quotesFor(book: Book, symbol: string, position?: Position): (ms: number) => { bid: number; ask: number } {
+  if (position) return (ms) => optionQuote(position.legs[0].contract, ms);
+  if (!listingOf(symbol)) return book.quoteHistory(symbol);
+  return (ms) => sharesQuote(symbol, ms);
+}
+
+const sharesQuote = (symbol: string, ms: number) => {
+  const mark = stockPrice(symbol, ms);
+  return { bid: Math.round(mark * 100 - 1) / 100, ask: Math.round(mark * 100 + 1) / 100, mark };
+};
+
 const optionChart: Handler = ({ book, query }) => {
   const id = Number(query.get('positionId'));
   const position = book.positions.find((p) => p.id === id);
-  const symbol = position ? position.legs[0].contract.symbol : query.get('symbol') ?? '';
-  const quoteAt = position ? (ms: number) => optionQuote(position.legs[0].contract, ms) : book.quoteHistory(symbol);
-  const to = Math.min(Number(query.get('to')) || Date.now(), Date.now());
-  const from = position?.openedAt ?? chartStart(Number(query.get('from')) || to - 390 * MINUTE);
-  const entry = position ? { t: Math.floor(position.openedAt / 1000), price: position.openPrice } : null;
-  return { occSymbol: symbol, source: 'sample', points: optionHistory(quoteAt, from, to), entry, exit: null, isOpen: true };
+  const past = position ? undefined : closedTrades(book).find((t) => t.id === id);
+  const symbol = position ? position.legs[0].contract.symbol : past?.open.symbol ?? query.get('symbol') ?? '';
+  const quoteAt = quotesFor(book, symbol, position);
+  const to = Math.min(past ? past.close.at + 5 * MINUTE : Number(query.get('to')) || Date.now(), Date.now());
+  const from = position?.openedAt ?? (past && past.open.at - 5 * MINUTE) ?? chartStart(Number(query.get('from')) || to - 390 * MINUTE);
+  const dot = (at: number, price: number) => ({ t: Math.floor(at / 1000), price });
+  const entry = position ? dot(position.openedAt, position.openPrice) : past ? dot(past.open.at, past.open.price) : null;
+  return { occSymbol: symbol, source: 'sample', points: optionHistory(quoteAt, from, to), entry, exit: past ? dot(past.close.at, past.close.price) : null, isOpen: !past };
 };
 
 const ladder: Handler = ({ query }) => optionLadder(listed(query.get('symbol')), {
@@ -266,6 +298,8 @@ const accountValue = (book: Book, read: (account: string) => number): string => 
 );
 
 const capitalToday: Handler = ({ book, query }) => {
+  const day = query.get('date');
+  if (day && day !== todayKey()) return peakCapital(book, day, openLens(query));
   const accounts = accountsInView(book, openLens(query));
   return { peak: sum(accounts.map((a) => book.peakToday[a] ?? 0)), inUse: sum(accounts.map((a) => book.inUse(a))), isLowerBound: false };
 };
@@ -329,10 +363,15 @@ const ROUTES: Array<[method: string, path: RegExp, handler: Handler]> = [
   ['GET', /^balances\/all$/, ({ book }) => ({
     balances: book.accounts.map((a) => ({ accountNumber: a.number, netLiquidatingValue: book.equity(a.number), kind: a.kind, nickname: a.nickname, horizon: a.horizon, showOnDashboard: a.showOnDashboard })),
   })],
-  ['GET', /^positions$/, ({ book, query }) => ({
+  ['GET', /^positions$/, ({ book, query }) => dayActivity(book, query, openLens(query)) ?? ({
     positions: book.positions.filter((p) => accountsInView(book, openLens(query)).includes(p.account)).map((p) => openRow(book, p)),
   })],
   ['GET', /^positions\/buying-power$/, capitalToday],
+  ['GET', /^positions\/(\d+)$/, ({ book, parts }) => {
+    const position = tradeById(book, Number(parts[0]));
+    if (!position) throw new NotFound('Trade not found');
+    return { position };
+  }],
   ['GET', /^metrics$/, metrics],
   ['GET', /^flow$/, ({ query }) => flowFeed(query.get('date'))],
   ['POST', /^positions\/close$/, closeUnderlying],
@@ -372,6 +411,9 @@ const ROUTES: Array<[method: string, path: RegExp, handler: Handler]> = [
   }],
   ['GET', /^settings\/account$/, ({ book }) => ({ accounts: paperAccounts(book).map((a) => accountRow(book, a.number)) })],
   ['PATCH', /^settings\/account$/, ({ book, body }) => { book.accounts.forEach((a) => { a.isDefault = a.number === body.accountNumber; }); return { success: true }; }],
+  ['GET', /^settings\/integrations$/, ({ book }) => ({ integrations: book.integrations })],
+  ['PUT', /^settings\/integrations$/, ({ book, body }) => saveIntegration(book, body)],
+  ['DELETE', /^settings\/integrations$/, ({ book, query }) => removeIntegration(book, query.get('type'))],
   ['GET', /^channels$/, channelList],
   ['POST', /^channels\/account$/, ({ book, body }) => ({ channel: { code: `account:${text(body.account_number)}`, name: book.account(text(body.account_number)).nickname } })],
   ['POST', /^channels$/, ({ book, body }) => saveChannel(book, undefined, body)],
@@ -395,12 +437,23 @@ const ROUTES: Array<[method: string, path: RegExp, handler: Handler]> = [
   ['POST', /^strategies\/(\d+)\/toggle$/, toggleStrategy],
   ['GET', /^quotes$/, () => ({ status: { enabled: true, feedConnected: true, subscribedSymbols: Object.keys(LISTINGS), lastBarTimeBySymbol: {} } })],
   ['GET', /^quotes\/levels$/, ({ query }) => priceLevels(listed(query.get('symbol')))],
-  ['GET', /^price$/, ({ query }) => ({ mark: stockPrice(listed(query.get('symbol')), Date.now()) })],
+  ['GET', /^price$/, ({ query }) => priceNow(query.get('symbol') ?? '')],
   ['GET', /^candles$/, chartBars],
   ['GET', /^option-ladder$/, ladder],
   ['GET', /^option-quote$/, ({ query }) => { const c = contractOf(query.get('symbol') ?? ''); return quoteRow(c.symbol, c); }],
   ['GET', /^option-price-history$/, optionChart],
-  ['POST', /^ai\/orders\/preview$/, preview],
+  ['POST', /^ai\/orders\/preview$/, ({ book, body }) => ({ success: true, preview: previewOrder(book, body) })],
+  ['GET', /^ai\/orders\/preview\/([^/]+)\/peer-review$/, ({ parts }) => {
+    const order = previewById(parts[0]);
+    if (!order) throw new NotFound('This preview expired. Try the order again.');
+    return streamReview(order);
+  }],
+  ['POST', /^ai\/chat$/, ({ book, body }) => streamChat(book, body)],
+  ['POST', /^ai\/enter-position$/, enterPosition],
+  ['POST', /^ai\/close-position$/, closeFromChat],
+  ['GET', /^options-expirations$/, () => ({ expirations: expirations() })],
+  ['GET', /^options-chain$/, chain],
+  ['GET', /^notifications$/, ({ book, query }) => ({ notifications: flowSignals(book, null).filter((s) => s.ticker === query.get('searchQuery')).slice(0, Number(query.get('limit')) || 20) })],
   ['POST', /^ai\/orders\/place$/, place],
   ['GET', /^jobs\/[^/]+$/, () => ({ status: 'completed', error: null })],
 ];
@@ -417,7 +470,8 @@ export function answer(book: Book, method: string, url: URL, body: Body = {}): R
     if (!match) continue;
     try {
       book.tick();
-      return reply(handler({ book, query: url.searchParams, body, parts: match.slice(1) }));
+      const result = handler({ book, query: url.searchParams, body, parts: match.slice(1) });
+      return result instanceof Response ? result : reply(result);
     } catch (err) {
       if (!(err instanceof BookError)) throw err;
       return reply({ success: false, error: err.message }, err instanceof NotFound ? 404 : 400);

@@ -33,6 +33,8 @@ sends its makers anonymous usage counts from your terminal. To stop that, run
 
 First, sign in. Type any email and open the link on the next page. The kit sends
 no email, and your address stays in your browser. Log out from the profile picture's menu.
+Then a short setup asks how much you have traded, and lets you pick a broker. The
+connection is pretend: the kit contacts no broker and never asks for a password.
 
 1. **Trade.** It opens on SPY, with five sample trades in the list on the left.
    Click one, or click a price in the table. Click **Order**, then
@@ -58,11 +60,16 @@ no email, and your address stays in your browser. Log out from the profile pictu
 7. **Research.** A made-up morning briefing with six ranked picks a day. The trade
    ideas and days older than two weeks are locked, to show a members-only page.
    The locks are for show: the kit has no real plans behind them.
-8. **Components.** See every button, chip, form, dialog, empty state and chart on
-   one page. Each box names its file.
-9. **The menus.** The profile picture opens Settings, Billing, Metrics, Docs and
+8. **Activity.** Every trade of a day, with its chart, result and replay. Click a
+   day on the dashboard, then **Activity**, or use the arrows.
+9. **AI chat.** Press ⌘K (Ctrl+K on Windows). Type `$NVDA`, "show my positions" or
+   "preview 2 AAPL calls". The answers are scripted: no AI model is connected.
+10. **Components.** See every button, chip, form, dialog, empty state, chart and chat
+   card on one page. Each box names its file.
+11. **The menus.** The profile picture opens Settings, Billing, Metrics, Docs and
    Log out. The logo switches accounts; on a phone, use Account.
-   Docs holds section names only, for you to fill in.
+   Docs holds section names only, for you to fill in. Settings → Integrations saves
+   addresses for outgoing webhooks. The kit never sends anything to them.
 
 Your changes last until you reload the page.
 
@@ -85,6 +92,18 @@ server. The kit answers those requests inside the browser.
 
 More detail: [docs/sample-data.md](docs/sample-data.md).
 
+## Let your AI agent help
+
+The kit has two skills, which are instructions an agent such as Claude Code can follow:
+
+- **setup-trading-app** asks about your trading experience and your broker, then
+  plans your app with you. Say: "Follow the setup-trading-app skill."
+- **update-dependencies** updates the packages, runs the tests and opens a pull
+  request. It is made for a weekly schedule. Say: "Every Monday at 9:00, run the
+  update-dependencies skill in this repository."
+
+They are in `.claude/skills/`. Another agent can read the same files.
+
 ## Use your own data
 
 1. Build a server that answers the same `/api/...` paths. `lib/kit/api.ts` lists
@@ -94,6 +113,9 @@ More detail: [docs/sample-data.md](docs/sample-data.md).
    lines at your server.
 3. Remove both `<NotificationBell />` lines from `components/kit/app-shell.tsx` once
    the data is real.
+
+For a real AI chat, answer `POST /api/ai/chat` with the events in `lib/kit/chat.ts`.
+Keep the model's key on your server.
 
 **The sign-in is a sample, not security.** Anyone can type any email and get in.
 Before you show anyone real data, make your server email the link, check it and
@@ -112,4 +134,5 @@ protect every request. The page calls `/api/auth/magic-link` and
 ## License
 
 [MIT](LICENSE.md). You can use, change and share the code, also in paid work. The Matador
-name, logo and pictures are not included, so replace them with your own.
+name, logo and pictures are not included, so replace them with your own. The broker
+names on the setup page belong to their owners, who did not make or approve this kit.

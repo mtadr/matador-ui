@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useState } from 'react';
-import { ChevronDown, PlayCircle } from 'lucide-react';
+import Link from 'next/link';
+import { ArrowUpRight, ChevronDown, PlayCircle } from 'lucide-react';
+import { dayContractReplayHref } from '@/lib/activityPermalink';
 import { SegmentedToggle } from '@/components/ui/segmented-toggle';
 import TradeReplay from '@/components/trade-replay';
 import {
@@ -9,8 +11,8 @@ import {
   SortOrderToggle,
   type ActivityLayout,
   type SortOrder,
-  contractTitle,
-} from '@/components/kit/day-view-controls';
+} from '@/components/activity/activity-timeline';
+import { parseOptionsSymbol } from '@/lib/activityPositions';
 import { ACTION_CODE_LABEL, closeActionCode, openActionCode } from '@/lib/positionDirection';
 import { pairsForDay, type TradePair } from '@/lib/tradePairs';
 import { replayRowFromPair, type ReplayPositionLike } from '@/lib/tradeReplay';
@@ -39,7 +41,7 @@ type ReplayScope = { underlying: string; contract: string; positions: ReplayPosi
  * The calendar day view's trade list, with the Activity page's two lenses:
  * "By symbol" ranks underlyings by P&L with their contracts nested; "Timeline"
  * lists every round-trip in entry order, open ones first. Every round-trip
- * opens the replay player on its own fills.
+ * opens the /trade replay player on its own fills.
  */
 export function DayTradesList({ date, tradesBySymbol, openSymbols, defaultLayout }: DayTradesListProps) {
   const [layout, setLayout] = useState<ActivityLayout>(defaultLayout);
@@ -75,7 +77,7 @@ export function DayTradesList({ date, tradesBySymbol, openSymbols, defaultLayout
           symbol={replay.underlying}
           date={date}
           positions={replay.positions}
-          contractLabel={isOptionSymbol(replay.contract) ? contractTitle(replay.contract) : undefined}
+          contractLabel={isOptionSymbol(replay.contract) ? parseOptionsSymbol(replay.contract, 'Equity Option').parsed : undefined}
           onClose={() => setReplay(null)}
         />
       )}
@@ -101,6 +103,31 @@ function ReplayButton({ label, onClick }: { label: string; onClick: () => void }
     </button>
   );
 }
+
+function ActivityLink({ href }: { href: string | null }) {
+  if (!href) return null;
+  return (
+    <Link
+      href={href}
+      onClick={(e) => e.stopPropagation()}
+      title="Open this trade on Activity"
+      aria-label="Open this trade on Activity"
+      className="inline-flex items-center gap-1 rounded-md bg-chip px-1.5 py-0.5 text-micro font-semibold uppercase tracking-wider text-muted-foreground hover:bg-hover hover:text-foreground transition-colors shrink-0"
+    >
+      <ArrowUpRight className="h-3 w-3" />
+      Activity
+    </Link>
+  );
+}
+
+/** The one account a contract's rows are in, or null when they span several. */
+function accountOf(data: SymbolData): string | null {
+  const accounts = new Set(data.trades.map((t) => t['account-number']).filter((a): a is string => !!a));
+  return accounts.size === 1 ? [...accounts][0] : null;
+}
+
+const activityHref = (symbol: string, data: SymbolData, date: string, openedAt: string | null): string | null =>
+  dayContractReplayHref({ day: date, accountNumber: accountOf(data), underlying: underlyingOf(symbol), symbol, openedAt });
 
 // ── helpers ────────────────────────────────────────────────────────────────
 
@@ -171,12 +198,15 @@ function RoundTripCard({
   isOpenNow,
   header,
   onReplay,
+  href,
 }: {
   pair: TradePair;
   isOption: boolean;
   isOpenNow: boolean;
   header?: React.ReactNode;
   onReplay: () => void;
+  /** The trade on Activity, or null when there is no link to make. */
+  href: string | null;
 }) {
   const hasClose = pair.closeCost !== undefined;
   const mult = isOption ? 100 : 1;
@@ -226,6 +256,7 @@ function RoundTripCard({
           )}
         </div>
         <div className="flex items-center gap-1.5">
+          <ActivityLink href={href} />
           <ReplayButton label="Replay this trade" onClick={onReplay} />
         </div>
       </div>
@@ -373,6 +404,7 @@ function ContractRow({
                 isOption={isOption}
                 isOpenNow={isOpenNow}
                 onReplay={() => onReplay(symbol, [p])}
+                href={activityHref(symbol, data, date, p.openWhen)}
               />
             ))
           ) : (
@@ -428,6 +460,7 @@ function TimelineView({
       isOpenNow={openSymbols.has(e.symbol)}
       header={<ContractLabel symbol={e.symbol} />}
       onReplay={() => onReplay(e.symbol, [e.pair])}
+      href={activityHref(e.symbol, tradesBySymbol[e.symbol], date, e.pair.openWhen)}
     />
   );
   return (

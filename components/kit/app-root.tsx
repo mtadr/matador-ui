@@ -3,6 +3,8 @@
 import { useCallback, useContext, useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { observer } from 'mobx-react-lite';
+import { AIChatSlideOver } from '@/components/ai-chat/AIChatSlideOver';
+import { AIChatProvider } from '@/contexts/AIChatContext';
 import { AppShell } from '@/components/kit/app-shell';
 import { isActivePath } from '@/components/kit/nav';
 import { StartScreen } from '@/components/kit/start-screen';
@@ -86,18 +88,25 @@ const Screens = observer(function Screens({ children }: { children: React.ReactN
 
   // The sample data depends on today's date, so screens draw in the browser only.
   if (!view) return <StartScreen />;
-  return <AppShell>{children}</AppShell>;
+  return (
+    <AIChatProvider>
+      <AppShell>{children}</AppShell>
+      <AIChatSlideOver />
+    </AIChatProvider>
+  );
 });
 
-/** Sends anyone who is not signed in to the login page, which has no menu. */
+/** Sends anyone who is not signed in to the login page, which has no menu. Neither has onboarding. */
 function SignInGate({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const onLogin = isActivePath(usePathname(), '/login');
+  const onboarding = isActivePath(usePathname(), '/onboarding');
   const session = useSession();
   useEffect(() => {
     if (session === null && !onLogin) router.replace('/login');
   }, [session, onLogin, router]);
   if (onLogin) return children;
+  if (session && onboarding) return children;
   return session ? <Screens>{children}</Screens> : <StartScreen />;
 }
 

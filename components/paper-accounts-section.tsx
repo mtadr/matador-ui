@@ -579,7 +579,7 @@ export function PaperAccountsSection() {
               <Label htmlFor="paper-manage-dashboard" className="text-sm">Show on dashboard</Label>
               <p id="paper-manage-dashboard-help" className="text-xs text-muted-foreground">
                 Counts this account in the dashboard&apos;s balances, P&amp;L and open positions. Hidden
-                accounts keep trading and still show in Portfolio and when selected.
+                accounts keep trading and still show in Activity, Portfolio and when selected.
               </p>
             </div>
             <Switch

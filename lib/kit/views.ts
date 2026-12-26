@@ -7,18 +7,19 @@ import type { StructureView } from '@/lib/spreadDisplay';
 
 const day = (ms: number) => new Date(ms).toISOString();
 
-export function structureView(p: Position): StructureView | undefined {
+/** A spread as one trade. `closed` is the price it went out at, and when. */
+export function structureView(p: Position, closed?: { price: number; at: number; live: boolean }): StructureView | undefined {
   const shape = spreadOf(p.legs);
   if (!shape) return undefined;
   const payoff = verticalPayoff(shape, p.openPrice);
   return {
     id: p.id, name: shape.name, label: VERTICAL_LABELS[shape.name], symbol: labelOf(p.legs),
     underlying: p.legs[0].contract.underlying, netEffect: shape.netEffect, quantity: p.quantity, multiplier: 100,
-    width: shape.width, netOpen: p.openPrice, netClose: null, netMark: exitPrice(p.legs), ...payoff,
-    stopPrice: p.stop, takeProfitPrice: p.target, isOpen: true, isLive: false,
+    width: shape.width, netOpen: p.openPrice, netClose: closed?.price ?? null, netMark: closed ? null : exitPrice(p.legs), ...payoff,
+    stopPrice: p.stop, takeProfitPrice: p.target, isOpen: !closed, isLive: closed?.live ?? false,
     legs: p.legs.map((l, i) => ({
       positionId: p.id * 10 + i, legIndex: i, symbol: l.contract.symbol, side: l.side, optionType: l.contract.kind,
-      strike: l.contract.strike, quantity: p.quantity, openPrice: p.legPrices[i], closePrice: null,
+      strike: l.contract.strike, quantity: p.quantity, openPrice: p.legPrices[i], closePrice: closed ? optionQuote(l.contract, closed.at).mark : null,
     })),
   };
 }

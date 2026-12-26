@@ -2,6 +2,7 @@
  * The sample account book: orders, positions, cash and journal notes. It lives
  * in memory, so everything a visitor does lasts until the page reloads.
  */
+import type { SampleIntegration } from '@/lib/kit/integrations';
 import { MINUTE, addDays, daysBetween, etTime, marketCloseTime, todayKey, tradingDaysBefore, weekday } from '@/lib/kit/clock';
 import { comboBook } from '@/lib/kit/combo';
 import {
@@ -131,6 +132,8 @@ export class Book {
   notes: JournalNote[] = [];
   strategies: StrategyRow[] = structuredClone(STRATEGIES);
   channels = structuredClone(CHANNELS);
+  /** Addresses saved under Settings → Integrations. The kit never calls them. */
+  integrations: SampleIntegration[] = [];
   signals = structuredClone(SIGNALS);
   archivedSignals = structuredClone(ARCHIVED);
   rules = structuredClone(RULES);
