@@ -12,7 +12,7 @@ You need no keys, no database and no account.
 
 ## Start it
 
-You need Node.js 22 or newer.
+Use Node.js, or [use Docker](#start-it-with-docker). You need Node.js 22 or newer.
 
 ```bash
 npm install
@@ -29,9 +29,36 @@ The screens send nothing to any server. Next.js, the tool that runs the kit,
 sends its makers anonymous usage counts from your terminal. To stop that, run
 `npx next telemetry disable`.
 
+### Start it with Docker
+
+You need Docker, and nothing else. In the kit's folder:
+
+```bash
+docker compose up --build
+```
+
+Then open <http://localhost:3000>. The first build downloads what it needs and
+takes a few minutes. After that, the kit runs without the internet. It needs no
+keys, settings, database or broker, and only your computer can open it.
+
+If port 3000 is busy, pick another one:
+
+```bash
+UI_KIT_PORT=4000 docker compose up --build
+```
+
+To stop it, press Ctrl+C, then remove it:
+
+```bash
+docker compose down
+```
+
+Docker runs a finished build. To change the screens and see it at once, use
+`npm run dev`.
+
 ## What you can do
 
-First, sign in. Type any email and open the link on the next page. The kit sends
+First, the sample login. There is no account to make: type any email and open the link on the next page. The kit sends
 no email, and your address stays in your browser. Log out from the profile picture's menu.
 Then a short setup asks how much you have traded, and lets you pick a broker. The
 connection is pretend: the kit contacts no broker and never asks for a password.

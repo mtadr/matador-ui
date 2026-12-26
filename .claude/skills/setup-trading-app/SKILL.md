@@ -26,6 +26,7 @@ Use short, plain sentences. Ask one question at a time and wait for the answer.
 Skip what is already done.
 
 1. Check `git --version` and `node --version`. The kit needs Node.js 22 or newer.
+   With Docker, it does not need Node.js.
 2. If you are not in the project yet, ask which folder to use, then:
 
    ```bash
@@ -34,9 +35,11 @@ Skip what is already done.
 
    If GitHub answers "not found", the person has no access yet. Tell them to
    sign in to GitHub, or to reply to the email that sent them here. Stop there.
-3. In the project, run `npm ci`, then `npm run dev`.
-4. Open the address it prints. They can sign in with any email: the kit sends no
-   mail. Show them the Dashboard, Trade and Automation pages.
+3. In the project, run `npm ci`, then `npm run dev`. To only look at the kit, they
+   can run `docker compose up --build` instead. Neither one needs a key, a
+   database, a Google login or a broker.
+4. Open <http://localhost:3000>, or the address it prints. The login is a sample:
+   any email works, and the kit sends no mail. Show them the Dashboard, Trade and Automation pages.
 
 Say plainly what they have: **working screens on made-up data. No server, no
 broker and no real prices.**

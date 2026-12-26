@@ -1,0 +1,12 @@
+.git
+.next
+node_modules
+out
+.env*
+.claude
+docs
+tests
+*.md
+*.tsbuildinfo
+.DS_Store
+!LICENSE.md
