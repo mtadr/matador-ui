@@ -144,10 +144,14 @@ export const BIG_MONTH = [
 ];
 
 /**
- * False: Portfolio opens on its empty panels, and fills when you place a trade.
- * True: the kit starts with seven open trades and one waiting order.
+ * The trades that are open when the kit starts. 'paper': five paper trades and
+ * one waiting order. 'all': two live ones as well. 'none': nothing is open.
  */
-export const START_WITH_OPEN_TRADES = false;
+export type OpenTrades = 'none' | 'paper' | 'all';
+export const START_WITH_OPEN_TRADES: OpenTrades = 'paper';
+
+/** What the Trade page shows before anyone searches. */
+export const TRADE_PAGE = { symbol: 'SPY', recents: ['SPY', 'QQQ', 'NVDA', 'AAPL', 'TSLA', 'AMD'] };
 
 /** The week-review note goes on the last Friday (or last day of a short week) that has no other note. */
 export const WEEK_REVIEW = NOTES.week;

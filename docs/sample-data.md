@@ -39,9 +39,12 @@ nothing is sent anywhere.
   the market close, two minutes before the bell. They trade at the sample prices,
   so some win and some lose.
 - Nine journal notes. The trades on those days match the notes.
-- No open trades and no waiting orders, so Portfolio shows its empty panels. Set
-  `START_WITH_OPEN_TRADES` to `true` in `seed.ts` to start with seven open trades
-  (two of them live) and one order that waits for its price.
+- Five open paper trades and one order that waits for its price. Live has none, so
+  Portfolio opens on its empty panels. Set `START_WITH_OPEN_TRADES` in `seed.ts` to
+  `'all'` for two live ones as well, or to `'none'`.
+- The Trade page opens on SPY with six symbols to click (`TRADE_PAGE` in `seed.ts`).
+  Any other symbol of up to six letters gets its own made-up price, chart and
+  options (`listingOf` in `market.ts`).
 - Five trading strategies, two channels, three signals and ten rules. They fill
   the Automation page and place no trades.
 

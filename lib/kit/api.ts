@@ -5,11 +5,11 @@
  */
 import { channelFields, changeRule, createRule, createSignal, deleteRule, listRules, listSignals, saveChannel, switchSignal } from '@/lib/kit/automation-api';
 import { Book, BookError, contractOf, spreadOf, type Leg, type Order, type Position } from '@/lib/kit/book';
-import { DAY, MINUTE, etTime, sessionToday, todayKey } from '@/lib/kit/clock';
+import { DAY, MINUTE, addDays, etTime, isTradingDay, sessionToday, todayKey } from '@/lib/kit/clock';
 import { dailyBriefing } from '@/lib/kit/briefing';
 import { earningsCalendar, publishedReports } from '@/lib/kit/events';
 import { flowFeed } from '@/lib/kit/flow';
-import { LISTINGS, candles, optionHistory, optionLadder, optionQuote, priceLevels, stockPrice } from '@/lib/kit/market';
+import { LISTINGS, candles, listingOf, optionHistory, optionLadder, optionQuote, priceLevels, stockPrice } from '@/lib/kit/market';
 import { readSession, redeemLink, requestLink, signOut } from '@/lib/kit/session';
 import { flowSignals } from '@/lib/kit/signals';
 import { accountsInView, balanceHistory, holdingRow, openRow, orderRow, quoteRow, sum, type Lens } from '@/lib/kit/views';
@@ -39,7 +39,7 @@ const optionalPrice = (v: unknown): number | null => (Number(v) > 0 ? Number(v) 
 
 function listed(raw: string | null): string {
   const symbol = (raw ?? '').trim().toUpperCase();
-  if (!LISTINGS[symbol]) throw new NotFound(`The sample market has no ${symbol || 'symbol'}. Try SPY, AAPL or NVDA.`);
+  if (!listingOf(symbol)) throw new NotFound(`The sample market has no ${symbol || 'symbol'}. Try SPY, AAPL or NVDA.`);
   return symbol;
 }
 
@@ -217,13 +217,21 @@ const chartBars: Handler = ({ query }) => {
   return { candles: candles(symbol, intervalMinutes(query.get('interval')), from, to), source: 'sample', stale: false, queued: false, queuedSince: null, upstreamDegraded: false };
 };
 
+/** The start of a chart, moved back to the last trading day when it falls on a day with no market. */
+function chartStart(from: number): number {
+  let day = todayKey(from);
+  if (isTradingDay(day)) return from;
+  while (!isTradingDay(day)) day = addDays(day, -1);
+  return etTime(day, '09:30');
+}
+
 const optionChart: Handler = ({ book, query }) => {
   const id = Number(query.get('positionId'));
   const position = book.positions.find((p) => p.id === id);
   const symbol = position ? position.legs[0].contract.symbol : query.get('symbol') ?? '';
   const quoteAt = position ? (ms: number) => optionQuote(position.legs[0].contract, ms) : book.quoteHistory(symbol);
   const to = Math.min(Number(query.get('to')) || Date.now(), Date.now());
-  const from = position?.openedAt ?? (Number(query.get('from')) || to - 390 * MINUTE);
+  const from = position?.openedAt ?? chartStart(Number(query.get('from')) || to - 390 * MINUTE);
   const entry = position ? { t: Math.floor(position.openedAt / 1000), price: position.openPrice } : null;
   return { occSymbol: symbol, source: 'sample', points: optionHistory(quoteAt, from, to), entry, exit: null, isOpen: true };
 };

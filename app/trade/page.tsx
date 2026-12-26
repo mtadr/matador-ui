@@ -20,6 +20,7 @@ import { useOpenPositions } from '@/hooks/useOpenPositions';
 import { accountTargetKey, targetAccount } from '@/hooks/useOrderTargets';
 import { parseOptionSymbol } from '@/utils/option-utils';
 import { isAbortError, useAbortableFetch } from '@/hooks/useAbortableFetch';
+import { TRADE_PAGE } from '@/lib/kit/seed';
 
 interface StreamStatus {
   enabled: boolean;
@@ -85,10 +86,11 @@ function TradePage() {
   useEffect(() => {
     try {
       const raw = window.localStorage.getItem(RECENTS_KEY);
-      if (raw) setRecents(JSON.parse(raw) as string[]);
+      const seen = raw ? (JSON.parse(raw) as string[]) : [];
+      setRecents([...new Set([...seen, ...TRADE_PAGE.recents])].slice(0, MAX_RECENTS));
       // The drawer reopens as it was left — desktop only; on a phone it is
       // an overlay and starts closed.
-      if (window.localStorage.getItem(DRAWER_KEY) === 'open' && window.innerWidth >= 768) setDrawerOpen(true);
+      if (window.localStorage.getItem(DRAWER_KEY) !== 'closed' && window.innerWidth >= 768) setDrawerOpen(true);
     } catch {
       // Corrupt/unavailable storage just means no recents.
     }
@@ -105,7 +107,7 @@ function TradePage() {
 
   const openUnderlying = useCallback((raw: string) => {
     const ticker = raw.trim().toUpperCase();
-    if (!/^[A-Z]{1,8}$/.test(ticker)) return;
+    if (!/^[A-Z]{1,6}$/.test(ticker)) return;
     setSelectedSymbol(ticker);
     setSelectedContract(null);
     setDirectOption(null);
@@ -184,7 +186,7 @@ function TradePage() {
     const params = new URL(window.location.href).searchParams;
     const occ = params.get('occ');
     const fromUrl = params.get('symbol') ?? (occ ? parseOptionSymbol(occ)?.main : null);
-    if (fromUrl) openUnderlying(fromUrl);
+    openUnderlying(fromUrl ?? TRADE_PAGE.symbol);
     if (occ && parseOptionSymbol(occ)) openOption(occ);
     const account = params.get('account');
     if (account) setTicketTarget(accountTargetKey(account));
@@ -232,7 +234,7 @@ function TradePage() {
         value={search}
         onChange={(e) => setSearch(e.target.value)}
         placeholder="Search a symbol — SPY"
-        maxLength={8}
+        maxLength={6}
         aria-label="Search a symbol to view its option ladder"
         className="h-9 pl-9 uppercase"
       />
@@ -430,7 +432,7 @@ function TradePage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search a symbol — SPY"
-            maxLength={8}
+            maxLength={6}
             autoFocus
             aria-label="Search a symbol to browse its option chain"
             className="h-14 pl-12 pr-4 text-lg uppercase"

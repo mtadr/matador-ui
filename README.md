@@ -34,11 +34,12 @@ sends its makers anonymous usage counts from your terminal. To stop that, run
 First, sign in. Type any email and open the link on the next page. The kit sends
 no email, and your address stays in your browser. Log out from the profile picture's menu.
 
-1. **Trade.** Open Trade, search SPY and click a price. Click **Order**, then
+1. **Trade.** It opens on SPY, with five sample trades in the list on the left.
+   Click one, or click a price in the table. Click **Order**, then
    **Confirm**. Click **Spread** to trade two contracts as one.
-2. **Portfolio.** It starts empty. Your trade shows here and moves. Close it when
-   you like. To start with sample open trades, set `START_WITH_OPEN_TRADES` to
-   `true` in `lib/kit/seed.ts`.
+2. **Portfolio.** It opens on Live, which is empty. Click **Paper** for the sample
+   trades and yours. They move, and you can close them. To start with none, set
+   `START_WITH_OPEN_TRADES` to `'none'` in `lib/kit/seed.ts`.
 3. **Dashboard.** See your days on the calendar. Click a day to see its trades
    and write a note. Under Timeline, click **Replay** to watch a trade play back.
    The Events panel lists market dates, made-up reports and earnings. Drag the

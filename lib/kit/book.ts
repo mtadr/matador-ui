@@ -5,9 +5,9 @@
 import { MINUTE, addDays, daysBetween, etTime, marketCloseTime, todayKey, tradingDaysBefore, weekday } from '@/lib/kit/clock';
 import { comboBook } from '@/lib/kit/combo';
 import {
-  LISTINGS, contractSymbol, expirations, nearestStrike, optionQuote, parseContract, stockPrice, type Contract, type OptionKind,
+  contractSymbol, expirations, listingOf, nearestStrike, optionQuote, parseContract, stockPrice, type Contract, type OptionKind,
 } from '@/lib/kit/market';
-import { ACCOUNTS, BIG_MONTH, CHANNELS, CLOSED_SPREADS, DEV, LIVE, LIVE_SCRIPT, MAIN, SCRIPT, SPREADS, START_WITH_OPEN_TRADES, STRATEGIES, WEEK_REVIEW, type Account, type ScriptedNote, type ScriptedTrade } from '@/lib/kit/seed';
+import { ACCOUNTS, BIG_MONTH, CHANNELS, CLOSED_SPREADS, DEV, LIVE, LIVE_SCRIPT, MAIN, SCRIPT, SPREADS, START_WITH_OPEN_TRADES, STRATEGIES, WEEK_REVIEW, type Account, type OpenTrades, type ScriptedNote, type ScriptedTrade } from '@/lib/kit/seed';
 import { hash01, seedOf } from '@/lib/kit/random';
 import { RULES } from '@/lib/kit/rules';
 import { SIGNALS } from '@/lib/kit/signals';
@@ -143,7 +143,7 @@ export class Book {
   /** The legs behind each name in the transaction list, so a past trade can be priced again. */
   private traded = new Map<string, Leg[]>();
 
-  constructor(now = Date.now(), withOpenTrades = START_WITH_OPEN_TRADES) {
+  constructor(now = Date.now(), openTrades: OpenTrades = START_WITH_OPEN_TRADES) {
     const days = tradingDaysBefore(todayKey(now), SCRIPT.length);
     const lastMonth = lastFullMonth(todayKey(now));
     const start = [days[0], lastMonth[0]].sort()[0];
@@ -152,8 +152,8 @@ export class Book {
     // The days with a note keep only the trades the note is about.
     this.seedBigMonth(lastMonth.filter((d) => !SCRIPT[days.indexOf(d)]?.note));
     this.seedMixedDays(days.filter((_, i) => !SCRIPT[i].note).slice(-MIXED_DAYS));
-    if (withOpenTrades) {
-      this.seedOpenPositions(days, now);
+    if (openTrades !== 'none') {
+      this.seedOpenPositions(days, now, openTrades === 'all');
       this.seedRestingOrder(now);
     }
     this.historyLength = this.transactions.length;
@@ -468,7 +468,7 @@ export class Book {
     this.record(p, Math.max(0.01, cents(openPrice + step)), closeAt, 'close');
   }
 
-  private seedOpenPositions(days: string[], now: number): void {
+  private seedOpenPositions(days: string[], now: number, live: boolean): void {
     const entry = (backs: number[], legsAt: (ms: number) => Leg[][], gain: number) => (
       closestEntry(backs.flatMap((back) => ENTRY_TIMES.map((time) => etTime(days[days.length - back], time))), legsAt, gain, now)
     );
@@ -481,6 +481,7 @@ export class Book {
     open(MAIN, 1, entry([1, 3, 4, 5, 6], single('AAPL', 38), 0.05));
     open(SPREADS, 1, entry([1, 2, 3, 4, 5], (ms) => [verticalLegs('QQQ', 'call', 'debit', 5, ms, 28)], -0.08));
     open(SPREADS, 1, entry([2, 4, 5, 6, 7], (ms) => [verticalLegs('SPY', 'put', 'credit', 5, ms, 28)], 0.1));
+    if (!live) return;
     open(LIVE, 1, entry([1, 2, 3, 4], single('MSFT', 31), 0.07));
     open(LIVE, 1, entry([1, 2, 3, 5], single('QQQ', 17), -0.06));
   }
@@ -524,7 +525,7 @@ function verticalLegs(underlying: string, kind: OptionKind, effect: 'debit' | 'c
     const parts = { underlying, expiration, kind, strike };
     return { contract: { ...parts, symbol: contractSymbol(parts) }, side };
   };
-  const far = near + sign * Math.max(width, LISTINGS[underlying].strikeStep);
+  const far = near + sign * Math.max(width, listingOf(underlying)!.strikeStep);
   return effect === 'debit' ? [make(near, 'long'), make(far, 'short')] : [make(near, 'short'), make(far, 'long')];
 }
 

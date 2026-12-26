@@ -29,6 +29,22 @@ export const LISTINGS: Record<string, Listing> = {
   META: { level: 580, vol: 0.34, strikeStep: 5 },
 };
 
+const invented = new Map<string, Listing>();
+
+/** A symbol's listing. One that is not in the list gets made-up numbers, the same ones every time. */
+export function listingOf(symbol: string): Listing | null {
+  if (Object.hasOwn(LISTINGS, symbol)) return LISTINGS[symbol];
+  if (!/^[A-Z]{1,6}$/.test(symbol)) return null;
+  let known = invented.get(symbol);
+  if (!known) {
+    const seed = seedOf(symbol);
+    const level = Math.round(30 + 270 * hash01(seed, 1));
+    known = { level, vol: 0.2 + 0.3 * hash01(seed, 2), strikeStep: strikeStepFor(level) };
+    invented.set(symbol, known);
+  }
+  return known;
+}
+
 export type OptionKind = 'call' | 'put';
 
 /** Curve lengths from 40 days down to 20 seconds, each half the one before. */
@@ -36,7 +52,7 @@ const CURVES = Array.from({ length: 18 }, (_, i) => (40 * DAY) / 2 ** i);
 const FAST_CURVES = CURVES.filter((p) => p <= 45 * MINUTE);
 
 function curveSum(symbol: string, ms: number, curves: number[]): number {
-  const { vol } = LISTINGS[symbol];
+  const { vol } = listingOf(symbol)!;
   const daily = vol / Math.sqrt(252);
   const seed = seedOf(symbol);
   return curves.reduce((sum, period, i) => sum + daily * 0.62 * Math.sqrt(period / DAY) * smoothNoise(seed + i + curves.length * 7919, ms / period), 0);
@@ -46,7 +62,7 @@ function curveSum(symbol: string, ms: number, curves: number[]): number {
 export function stockPrice(symbol: string, ms: number): number {
   const anchor = lastSessionMoment(ms);
   const drift = curveSum(symbol, marketTime(anchor), CURVES) + (anchor === ms ? 0 : curveSum(symbol, ms, FAST_CURVES));
-  return Math.round(LISTINGS[symbol].level * Math.exp(drift) * 100) / 100;
+  return Math.round(listingOf(symbol)!.level * Math.exp(drift) * 100) / 100;
 }
 
 function normalCdf(x: number): number {
@@ -72,7 +88,7 @@ export function contractSymbol(c: Omit<Contract, 'symbol'>): string {
 
 export function parseContract(raw: string): Contract | null {
   const m = /^([A-Z]{1,6})\s*(\d{2})(\d{2})(\d{2})([CP])(\d{8})$/.exec(raw.trim());
-  if (!m || !LISTINGS[m[1]]) return null;
+  if (!m || !listingOf(m[1])) return null;
   const parts = {
     underlying: m[1],
     expiration: `20${m[2]}-${m[3]}-${m[4]}`,
@@ -89,7 +105,7 @@ function fairValue(c: Contract, ms: number): { value: number; delta: number } {
   const years = (etTime(c.expiration, '16:00') - ms) / (365 * DAY);
   if (years <= 0) return { value: Math.max(0, sign * (stock - c.strike)), delta: 0 };
   const away = Math.log(c.strike / stock);
-  const vol = LISTINGS[c.underlying].vol * (1.05 - 0.6 * away + 2 * away * away);
+  const vol = listingOf(c.underlying)!.vol * (1.05 - 0.6 * away + 2 * away * away);
   const spread = vol * Math.sqrt(years);
   const d1 = (-away + (spread * spread) / 2) / spread;
   const value = sign * (stock * normalCdf(sign * d1) - c.strike * normalCdf(sign * (d1 - spread)));
@@ -138,7 +154,7 @@ function expirationsFrom(today: string): Array<{ date: string; dte: number }> {
 }
 
 export function nearestStrike(symbol: string, price: number): number {
-  const { strikeStep } = LISTINGS[symbol];
+  const { strikeStep } = listingOf(symbol)!;
   return Math.round(price / strikeStep) * strikeStep;
 }
 
@@ -158,7 +174,7 @@ export function optionLadder(symbol: string, opts: { strikes: number; expiration
   const dates = expirations(now);
   const picked = dates.find((e) => e.date === opts.expiration) ?? dates.find((e) => e.dte >= 4) ?? dates[0];
   const price = stockPrice(symbol, now);
-  const { strikeStep } = LISTINGS[symbol];
+  const { strikeStep } = listingOf(symbol)!;
   const reach = Math.floor(opts.strikes / 2);
   const center = nearestStrike(symbol, price) + opts.offset * strikeStep;
   const limit = nearestStrike(symbol, price * 0.3);

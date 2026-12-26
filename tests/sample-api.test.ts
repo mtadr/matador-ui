@@ -6,8 +6,8 @@ import { DAY, addDays, etTime, isTradingDay, marketCloseTime, todayKey, tradingD
 import { dailyBriefing } from '@/lib/kit/briefing';
 import { earningsCalendar, economicCalendar, publishedReports, upcomingEvents } from '@/lib/kit/events';
 import { FLOW_CHANNELS, flowFeed } from '@/lib/kit/flow';
-import { optionLadder, stockPrice } from '@/lib/kit/market';
-import { LIVE, LIVE_SCRIPT, SCRIPT } from '@/lib/kit/seed';
+import { LISTINGS, optionLadder, stockPrice } from '@/lib/kit/market';
+import { LIVE, LIVE_SCRIPT, SCRIPT, TRADE_PAGE } from '@/lib/kit/seed';
 import { redeemLink, requestLink } from '@/lib/kit/session';
 import { flowSignals, sampleTrades, type FlowSignal } from '@/lib/kit/signals';
 
@@ -75,7 +75,29 @@ test('an order larger than the buying power is refused', async () => {
 
 test('unknown paths and symbols answer 404 and never reach a network', async () => {
   assert.equal((await call(new Book(), 'GET', 'nothing/here')).status, 404);
-  assert.equal((await call(new Book(), 'GET', 'option-ladder?symbol=ZZZZ')).status, 404);
+  assert.equal((await call(new Book(), 'GET', 'option-ladder?symbol=TOOLONG')).status, 404);
+});
+
+test('any symbol gets its own sample chart, options and trades', async () => {
+  const book = new Book();
+  for (const symbol of ['IBM', 'F', 'ZZZZ']) {
+    const chart = await call(book, 'GET', `candles?symbol=${symbol}&interval=10m&days=2`);
+    assert.equal(chart.status, 200);
+    assert.ok(chart.body.candles.length > 20);
+    assert.ok(stockPrice(symbol, Date.now()) > 0);
+    const occ = optionLadder(symbol, { strikes: 5, expiration: null, offset: 0 }).rows[2].call;
+    assert.ok(occ);
+    assert.equal((await call(book, 'GET', `option-quote?symbol=${encodeURIComponent(occ.occSymbol)}`)).status, 200);
+  }
+  assert.notEqual(stockPrice('IBM', Date.now()), stockPrice('ZZZZ', Date.now()));
+});
+
+test('a contract chart that starts on a holiday shows the last trading day', async () => {
+  const symbol = spyCalls()[0].symbol;
+  const from = etTime('2026-12-25', '09:30');
+  const { body } = await call(new Book(), 'GET', `option-price-history?symbol=${encodeURIComponent(symbol)}&from=${from}&to=${etTime('2026-12-25', '18:00')}`);
+  assert.ok(body.points.length > 100);
+  assert.ok(body.points.every((p: { t: number }) => p.t * 1000 < from));
 });
 
 test('the "zero trades" day has no trades, and its note says so', () => {
@@ -95,7 +117,7 @@ test('the day-by-day story mixes wins and losses', () => {
 test('the sample book builds, stays modest and adds up on any date', () => {
   for (let i = 0; i < 12; i++) {
     const now = Date.parse('2027-01-01T15:00:00Z') + i * 31.3 * DAY;
-    const book = new Book(now, true);
+    const book = new Book(now, 'all');
     assert.equal(book.positions.length, 7);
     for (const p of book.positions) {
       const gain = profitOf(p, exitPrice(p.legs, now)) / capitalOf(p.legs, p.openPrice, p.quantity);
@@ -195,7 +217,7 @@ test('a sign-in link works once, for 15 minutes, and signing out ends the sessio
 });
 
 test('live and paper money stay apart, and the live account only shows its numbers', async () => {
-  const book = new Book(undefined, true);
+  const book = new Book(undefined, 'all');
   const ids = async (mode: string) => (await call(book, 'GET', `transactions?mode=${mode}`)).body.data.items.map((t: { id: string }) => t.id);
   const [all, live, paper] = [await ids('all'), await ids('live'), await ids('paper')];
   assert.ok(live.length > 20 && paper.length > 60);
@@ -253,10 +275,17 @@ test('the feed has every channel, only past posts, and steps by trading day', ()
   assert.ok(half.messages.filter((m) => m.channel !== 'newsroom').every((m) => Date.parse(m.posted_at) < etTime('2026-12-24', '13:00')));
 });
 
-test('the kit starts with no open trades, so Portfolio shows its empty panels', async () => {
+test('the Trade page starts with paper trades, and the live account with none', async () => {
   const book = new Book();
-  for (const kind of ['live', 'paper']) assert.deepEqual((await call(book, 'GET', `paper-accounts/holdings?kind=${kind}`)).body.holdings, []);
-  assert.deepEqual((await call(book, 'GET', 'paper-accounts/working-orders')).body.ordersByAccount, {});
+  const holdings = async (from: Book, kind: string) => (await call(from, 'GET', `paper-accounts/holdings?kind=${kind}`)).body.holdings;
+  assert.deepEqual(await holdings(book, 'live'), []);
+  assert.equal((await call(book, 'GET', 'positions?is_live=false')).body.positions.length, 5);
+  assert.ok(book.positions.some((p) => p.legs[0].contract.underlying === TRADE_PAGE.symbol));
+  assert.equal(book.orders.length, 1);
+  assert.ok(TRADE_PAGE.recents.every((symbol) => LISTINGS[symbol]));
+  const empty = new Book(undefined, 'none');
+  for (const kind of ['live', 'paper']) assert.deepEqual(await holdings(empty, kind), []);
+  assert.deepEqual((await call(empty, 'GET', 'paper-accounts/working-orders')).body.ordersByAccount, {});
 });
 
 test('signals agree with the sample trades', async () => {
