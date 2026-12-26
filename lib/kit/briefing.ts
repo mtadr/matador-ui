@@ -4,9 +4,10 @@
  * it agrees with the charts. None of it is news.
  */
 import type { DailyWatchlistRow, RiskFlag } from '@/app/research/research-types';
-import { etTime, todayKey, tradingDaysBefore } from '@/lib/kit/clock';
+import { addDays, etTime, isTradingDay, todayKey, tradingDaysBefore } from '@/lib/kit/clock';
 import { upcomingEvents } from '@/lib/kit/events';
 import { stockPrice } from '@/lib/kit/market';
+import { picksFor } from '@/lib/kit/picks';
 
 const SECTORS: Record<string, string[]> = {
   Chips: ['NVDA', 'AMD', 'AVGO', 'INTC'],
@@ -45,6 +46,22 @@ function sectorRotation(from: number, to: number): string {
 
 const level = (price: number): string => (Math.round(price / 5) * 50).toLocaleString('en-US');
 
+/** Older briefings are for members. */
+export const FREE_RESEARCH_DAYS = 14;
+
+/** The trading days anyone can read, newest first, and the first day past them. */
+export function researchDays(now = Date.now()): { days: string[]; archive: string } {
+  const today = todayKey(now);
+  const free = Array.from({ length: FREE_RESEARCH_DAYS + 1 }, (_, i) => addDays(today, -i));
+  return { days: free.filter(isTradingDay), archive: addDays(today, -FREE_RESEARCH_DAYS - 1) };
+}
+
+/** The moment a day's briefing was written, or null when that day has none to read. */
+export function briefingTime(day: string | null, now = Date.now()): number | null {
+  if (!day || day === todayKey(now)) return now;
+  return researchDays(now).days.includes(day) ? etTime(day, '07:30') : null;
+}
+
 export function dailyBriefing(now = Date.now()): DailyWatchlistRow {
   const { run_date, briefing } = upcomingEvents(now);
   const days = tradingDaysBefore(todayKey(now), 6);
@@ -58,7 +75,7 @@ export function dailyBriefing(now = Date.now()): DailyWatchlistRow {
     id: 1,
     run_date,
     session_id: null,
-    entries: [],
+    entries: picksFor(run_date),
     created_at: new Date(Math.min(etTime(run_date, '07:30'), now)).toISOString(),
     market_context: `SPY last closed at $${spy.toFixed(2)}, ${signed(spyDay)} on the day and ${signed(change('SPY', weekAgo, close))} over five sessions. `
       + `QQQ moved ${signed(change('QQQ', dayBefore, close))} on the day. `

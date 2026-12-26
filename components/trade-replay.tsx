@@ -100,6 +100,8 @@ interface TradeReplayProps {
   /** Reports the interval and parked minute while paused, for the permalink. */
   onViewChange?: (view: ReplayView) => void;
   onClose: () => void;
+  /** Drawn inside a page instead of over it. */
+  embedded?: boolean;
 }
 
 const INTERVALS = REPLAY_INTERVALS;
@@ -155,6 +157,7 @@ export function TradeReplay({
   initialAtMinutes,
   onViewChange,
   onClose,
+  embedded = false,
 }: TradeReplayProps) {
   const [interval, setIntervalChoice] = useState<Interval>(initialInterval ?? DEFAULT_REPLAY_INTERVAL);
   // Where to park once the tape is known: a permalink's minute, then — after
@@ -579,6 +582,7 @@ export function TradeReplay({
   // stopped so an overlay underneath (the calendar day view) doesn't close on
   // the same keypress.
   useEffect(() => {
+    if (embedded) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") { e.stopPropagation(); return onClose(); }
       if (e.key === " ") { e.preventDefault(); return togglePlay(); }
@@ -587,7 +591,7 @@ export function TradeReplay({
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [onClose, togglePlay, stepToMarker]);
+  }, [embedded, onClose, togglePlay, stepToMarker]);
 
   // --- derived readouts ---------------------------------------------------
   const snapshot = useMemo(() => snapshotAt(fills, playheadMs), [fills, playheadMs]);
@@ -641,6 +645,7 @@ export function TradeReplay({
   const optionsPending =
     showOptions &&
     shownContract !== null &&
+    shownContract !== symbol &&
     (optionState.contract !== shownContract || optionState.state === "loading");
 
   const openLots = useMemo(() => openLotsAt(fills, playheadMs), [fills, playheadMs]);
@@ -671,7 +676,7 @@ export function TradeReplay({
   const maxGain = shownCount > 0 ? maxGains[shownCount - 1] : undefined;
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-background/95 backdrop-blur-sm">
+    <div className={embedded ? "flex flex-col rounded-[14px] bg-background lg:h-[680px]" : "fixed inset-0 z-50 flex flex-col bg-background/95 backdrop-blur-sm"}>
       <div className="flex items-center justify-between gap-3 px-4 py-3">
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 min-w-0">
           <h2 className="text-lg font-bold tracking-tight truncate">{symbol}</h2>
@@ -693,9 +698,11 @@ export function TradeReplay({
             {badgeLabel ?? "replay"}
           </span>
           <div className="flex flex-wrap items-center gap-1">
-            <ToggleChip on={showOptions} onClick={() => setShowOptions((v) => !v)}>
-              Option prices
-            </ToggleChip>
+            {shownContract !== symbol && (
+              <ToggleChip on={showOptions} onClick={() => setShowOptions((v) => !v)}>
+                Option prices
+              </ToggleChip>
+            )}
             <ToggleChip on={showEma} onClick={() => setShowEma((v) => !v)}>
               EMA 15
             </ToggleChip>
@@ -733,9 +740,10 @@ export function TradeReplay({
           <span className="text-meta font-mono text-muted-foreground">{date}</span>
           <button
             type="button"
+            hidden={embedded}
             onClick={onClose}
             aria-label="Close replay"
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-hover hover:text-foreground transition-colors"
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground [&[hidden]]:hidden hover:bg-hover hover:text-foreground transition-colors"
           >
             <X className="h-4 w-4" />
           </button>
@@ -788,7 +796,7 @@ export function TradeReplay({
               )}
             </div>
 
-            {showOptions && shownContract && timeline && (
+            {showOptions && shownContract && shownContract !== symbol && timeline && (
               <div className="space-y-1.5 shrink-0">
                 <div className="flex items-center gap-1.5 flex-wrap">
                   {contracts.map((c) => (

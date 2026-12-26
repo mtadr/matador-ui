@@ -1,6 +1,7 @@
 'use client';
 
 import { ChevronRight } from 'lucide-react';
+import { ReplayTradeButton } from '@/components/kit/position-replay';
 import OptionPriceChart from '@/components/option-price-chart';
 import { OptionsChain } from '@/components/options-chain';
 import { PriceChart } from '@/components/price-chart';
@@ -56,7 +57,7 @@ function OptionPrice({ position }: { position: SignalPosition }) {
   );
 }
 
-function Position({ position }: { position: SignalPosition }) {
+function Position({ ticker, position }: { ticker: string; position: SignalPosition }) {
   const won = position.pnl >= 0;
   const sameDay = dayOf(position.openAt) === dayOf(position.closeAt);
   const opened = sameDay ? time(position.openAt) : convertUTCtoEastern(position.openAt, 'MM/dd hh:mm a', false);
@@ -67,7 +68,10 @@ function Position({ position }: { position: SignalPosition }) {
           <span className="font-mono text-2xl font-semibold">{position.quantity}x</span>
           <span className="text-lg font-semibold">{nameOf(position.symbol)}</span>
         </h3>
-        <ModeChip mode={position.mode} />
+        <div className="flex shrink-0 items-center gap-2">
+          <ReplayTradeButton ticker={ticker} position={position} />
+          <ModeChip mode={position.mode} />
+        </div>
       </div>
       <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
         <div className="space-y-1 text-sm text-muted-foreground">
@@ -137,7 +141,7 @@ export function SignalView({ signal, onOpenRelated }: { signal: FlowSignal; onOp
         />
       </div>
       {position && position.kind !== 'stock' && <OptionPrice key={`option-${signal.id}`} position={position} />}
-      {position && <Position position={position} />}
+      {position && <Position ticker={signal.ticker} position={position} />}
       {order && <Orders order={order} closes={signal.event === 'exit'} />}
       {chain && (
         <section className="space-y-2" aria-label="Options chain">

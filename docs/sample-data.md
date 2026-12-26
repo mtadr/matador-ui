@@ -12,7 +12,8 @@ nothing is sent anywhere.
 | `book.ts` | Accounts, cash, open trades, waiting orders, notes. Opens and closes trades |
 | `market.ts` | Stock prices, option prices, chart bars |
 | `events.ts` | The Events panel: made-up economic reports, the earnings week, the upcoming list |
-| `briefing.ts` | The page behind "Open briefing", written from the sample prices |
+| `briefing.ts` | The Research page's briefing for each day, written from the sample prices, and which days are free |
+| `picks.ts` | The six ranked picks in a briefing. The scores and stories are invented |
 | `companies.ts` | 55 real companies, 11 per weekday, with rough sizes and made-up prices and estimates |
 | `market-dates.ts` | Options expirations, Treasury auctions, Fed speakers, conferences and holidays, each at its usual time of year, with a line on why it matters |
 | `flow.ts` | The Flow page: general desk lines, plus trades and moves taken from the sample prices |

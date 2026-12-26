@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { answer } from '@/lib/kit/api';
 import { Book, capitalOf, exitPrice, profitOf } from '@/lib/kit/book';
 import { DAY, addDays, etTime, isTradingDay, marketCloseTime, todayKey, tradingDaysBefore } from '@/lib/kit/clock';
-import { dailyBriefing } from '@/lib/kit/briefing';
+import { briefingTime, dailyBriefing, researchDays } from '@/lib/kit/briefing';
 import { earningsCalendar, economicCalendar, publishedReports, upcomingEvents } from '@/lib/kit/events';
 import { FLOW_CHANNELS, flowFeed } from '@/lib/kit/flow';
 import { LISTINGS, optionLadder, stockPrice } from '@/lib/kit/market';
@@ -179,6 +179,23 @@ test('the briefing agrees with the sample prices, and next week waits for the we
   assert.ok(row.briefing?.sector_rotation?.includes('INFLOWS') && row.briefing.risk_flags?.length);
   assert.ok(publishedReports(friday).every((d) => d.date < '2026-12-21'));
   assert.ok(publishedReports(friday + DAY).some((d) => d.date >= '2026-12-21'));
+});
+
+test('each research day has six picks at its own prices, and older days are locked', () => {
+  const now = Date.parse('2026-12-18T15:00:00Z');
+  const { days, archive } = researchDays(now);
+  assert.equal(archive, '2026-12-03');
+  assert.deepEqual([days[0], days.at(-1)], ['2026-12-18', '2026-12-04']);
+  for (const day of days) {
+    const row = dailyBriefing(briefingTime(day, now)!);
+    assert.equal(row.run_date, day);
+    assert.equal(new Set(row.entries.map((e) => e.ticker)).size, 6);
+    assert.ok(row.entries.every((e, i) => i === 0 || e.alpha_score <= row.entries[i - 1].alpha_score));
+    assert.ok(row.entries.every((e) => !e.suggested_structure));
+  }
+  assert.equal(briefingTime(archive, now), null);
+  assert.equal(briefingTime('2026-12-13', now), null);
+  assert.equal(researchDays(Date.parse('2026-12-25T15:00:00Z')).days[0], '2026-12-24', 'a closed day has no briefing of its own');
 });
 
 test('the replay quotes meet the price each sample trade closed at', () => {

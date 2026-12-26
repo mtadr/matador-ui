@@ -18,10 +18,11 @@ const OPENING_MS = 300;
 let screen = '';
 let openedAt = 0;
 
-/** A new page, Automation tab or account in view starts a new screen. */
+/** A new page, tab, research day or account in view starts a new screen. */
 function waitFor(method: string): number {
   const { pathname, search } = window.location;
-  const now = [pathname, new URLSearchParams(search).get('tab'), sampleBook().scope].join('|');
+  const query = new URLSearchParams(search);
+  const now = [pathname, query.get('tab'), query.get('date'), sampleBook().scope].join('|');
   if (now !== screen) {
     screen = now;
     openedAt = Date.now();

@@ -54,9 +54,13 @@ no email, and your address stays in your browser. Log out from the profile pictu
    log** lists each step, with its data in a JSON viewer. The latest day has
    shares, a call, a put, a spread, trades closed at the market close and one
    rejected order. The signals match the sample trades. Every headline is made up.
-7. **Components.** See every button, chip, form, dialog, empty state and chart on
+   Click **Replay** on a filled trade to watch it play back.
+7. **Research.** A made-up morning briefing with six ranked picks a day. The trade
+   ideas and days older than two weeks are locked, to show a members-only page.
+   The locks are for show: the kit has no real plans behind them.
+8. **Components.** See every button, chip, form, dialog, empty state and chart on
    one page. Each box names its file.
-8. **The menus.** The profile picture opens Settings, Billing, Metrics, Docs and
+9. **The menus.** The profile picture opens Settings, Billing, Metrics, Docs and
    Log out. The logo switches accounts; on a phone, use Account.
    Docs holds section names only, for you to fill in.
 

@@ -6,7 +6,7 @@
 import { channelFields, changeRule, createRule, createSignal, deleteRule, listRules, listSignals, saveChannel, switchSignal } from '@/lib/kit/automation-api';
 import { Book, BookError, contractOf, spreadOf, type Leg, type Order, type Position } from '@/lib/kit/book';
 import { DAY, MINUTE, addDays, etTime, isTradingDay, sessionToday, todayKey } from '@/lib/kit/clock';
-import { dailyBriefing } from '@/lib/kit/briefing';
+import { briefingTime, dailyBriefing } from '@/lib/kit/briefing';
 import { earningsCalendar, publishedReports } from '@/lib/kit/events';
 import { flowFeed } from '@/lib/kit/flow';
 import { LISTINGS, candles, listingOf, optionHistory, optionLadder, optionQuote, priceLevels, stockPrice } from '@/lib/kit/market';
@@ -347,7 +347,11 @@ const ROUTES: Array<[method: string, path: RegExp, handler: Handler]> = [
   ['GET', /^market-hours$/, () => ({ holidays: getAllMarketHolidays(), today: sessionToday() })],
   ['GET', /^economic-calendar$/, () => ({ data: publishedReports() })],
   ['GET', /^earnings-calendar$/, ({ book }) => ({ data: earningsCalendar(new Set(book.positions.map((p) => p.legs[0].contract.underlying))) })],
-  ['GET', /^research\/watchlist$/, () => dailyBriefing()],
+  ['GET', /^research\/watchlist$/, ({ query }) => {
+    const at = briefingTime(query.get('date'));
+    if (at === null) throw new NotFound('There is no briefing to read for this day.');
+    return dailyBriefing(at);
+  }],
   ['GET', /^trading-journal\/days$/, ({ book }) => ({ days: Object.fromEntries(book.notes.filter((n) => !n.archived).map((n) => [n.trade_date, n.highlight_color])) })],
   ['GET', /^trading-journal$/, ({ book, query }) => book.notes.filter((n) => !n.archived && n.trade_date === query.get('date')).reverse()],
   ['POST', /^trading-journal$/, ({ book, body }) => book.addNote(text(body.trade_date), { text: text(body.notes), impact: Number(body.impact_level) || 2, color: text(body.highlight_color) }, Date.now())],

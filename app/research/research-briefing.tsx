@@ -59,7 +59,8 @@ export function MarketContextCard({
                         {narrate}
                     </div>
                     <CardDescription className="text-xs font-mono tabular-nums">
-generated {formatTimestamp(row.created_at)}
+                        {row.entries.length} ticker{row.entries.length === 1 ? "" : "s"}
+                        {" · "}generated {formatTimestamp(row.created_at)}
                     </CardDescription>
                 </div>
             </CardHeader>

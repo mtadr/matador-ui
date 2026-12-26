@@ -102,6 +102,8 @@ export interface SignalOrder {
 export interface SignalPosition {
   kind: 'stock' | 'call' | 'put' | 'spread';
   symbol: string;
+  /** False when it was sold to open, as a credit spread is. */
+  long: boolean;
   quantity: number;
   openPrice: number;
   closePrice: number;
@@ -187,10 +189,21 @@ function positionOf(book: Book, { open, close, cost, pnl }: ClosedTrade): Signal
   const low = quote && Math.min(...samples(open.at, close.at, (ms) => quote(ms).bid));
   return {
     kind: legs.length === 0 ? 'stock' : legs.length > 1 ? 'spread' : legs[0].contract.kind,
-    symbol: open.symbol, quantity: open.quantity, openPrice: open.price, closePrice: close.price, openAt: iso(open.at), closeAt: iso(close.at),
+    symbol: open.symbol, long: open.action.startsWith('Buy'), quantity: open.quantity, openPrice: open.price, closePrice: close.price, openAt: iso(open.at), closeAt: iso(close.at),
     expires: legs[0]?.contract.expiration ?? null, pnl, pnlPct: cost > 0 ? (pnl / cost) * 100 : 0, mode: open.mode,
     optionStop: low === null ? null : cents(Math.min(open.price * 0.8, low * 0.93)),
   };
+}
+
+/** The latest trade of each kind that opened and closed on one day. */
+export function replaySamples(book: Book): Array<{ ticker: string; position: SignalPosition }> {
+  const latest = new Map<SignalPosition['kind'], { ticker: string; position: SignalPosition }>();
+  const trades = sampleTrades(book).filter((t) => todayKey(t.open.at) === todayKey(t.close.at));
+  for (const trade of trades.sort((a, b) => a.close.at - b.close.at)) {
+    const position = positionOf(book, trade);
+    latest.set(position.kind, { ticker: trade.open.underlying, position });
+  }
+  return [...latest.values()];
 }
 
 /** Whether the trade gains when the stock rises: shares, calls and sold put spreads do. */
