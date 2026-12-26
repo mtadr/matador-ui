@@ -107,4 +107,5 @@ protect every request. The page calls `/api/auth/magic-link` and
 
 ## License
 
-Not chosen yet. See [LICENSE.md](LICENSE.md).
+[MIT](LICENSE.md). You can use, change and share the code, also in paid work. The Matador
+name, logo and pictures are not included, so replace them with your own.
