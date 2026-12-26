@@ -33,7 +33,7 @@ import {
   subscribeOptionSeries,
 } from "@/lib/optionSeriesStore";
 import { alignOptionSeriesToBars, type ReplayFill } from "@/lib/tradeReplay";
-import { bindAxisWidth, type ReplayAxisSync } from "@/lib/replayAxisSync";
+import { anchorTimeScale, bindAxisWidth, type ReplayAxisSync } from "@/lib/replayAxisSync";
 
 /**
  * The option-price track of the replay player: mark line over a bid-ask band
@@ -324,7 +324,9 @@ export function TradeReplayOptionTrack({
 
     chartRef.current = chart;
 
-    // Same minutes and same plot width as the candle chart above.
+    // Same minutes and same plot width as the candle chart above, after the
+    // quotes end too.
+    anchorTimeScale(chart, LineSeries, aligned.map((p) => p.t));
     const axis = bindAxisWidth(chart, axisSync, "option");
     const offRange = axisSync.onRange((range) => chart.timeScale().setVisibleLogicalRange(range));
 

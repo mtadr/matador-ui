@@ -1,7 +1,7 @@
 /**
  * Keeps the Trade Replay's stacked charts on one timeline (the underlying's
  * candles above, the option track below). Both draw on the same bar grid, so
- * lining them up takes two things:
+ * lining them up takes three things:
  *
  * - the same visible logical range: the candle chart publishes every range it
  *   shows (follow mode, a scrub, a pan or zoom by hand) and the track copies
@@ -9,13 +9,15 @@
  *   one rebuilds or the member drags one of them;
  * - the same plot width: each pane's right price axis is as wide as its
  *   labels ("636.00" against "6.66"), which shifts every column sideways.
- *   Both report their axis width and both widen to the larger one.
+ *   Both report their axis width and both widen to the larger one;
+ * - a value on every bar: a chart refuses to scroll past its last bar that has
+ *   one, and option quotes end at 16:00 (`anchorTimeScale`).
  *
  * Plain callbacks, no React state: the range changes on every animation frame
  * while the tape plays, and routing that through renders would starve it.
  */
 
-import type { IChartApi } from "lightweight-charts";
+import type { IChartApi, LineSeries, UTCTimestamp } from "lightweight-charts";
 
 export interface AxisRange {
   from: number;
@@ -74,6 +76,29 @@ export function createReplayAxisSync(): ReplayAxisSync {
     },
     onAxisWidth: (listener) => subscribe(widthListeners, listener),
   };
+}
+
+/**
+ * Lets a chart follow the shared range to any bar of the session. The library
+ * keeps at least two bars with a value in view and does not count whitespace,
+ * so a series that ends early (option quotes, at the close) pins its chart
+ * there while the other one moves on. A hidden series with a value on every bar
+ * lifts that limit. It has its own price scale, so it never moves the prices.
+ *
+ * The caller passes `LineSeries` in: the library is ESM-only, and this file
+ * stays loadable by the unit tests.
+ */
+export function anchorTimeScale(
+  chart: IChartApi,
+  lineSeries: typeof LineSeries,
+  barTimes: readonly number[],
+): void {
+  chart
+    .addSeries(lineSeries, {
+      visible: false, priceScaleId: "", priceLineVisible: false,
+      lastValueVisible: false, crosshairMarkerVisible: false,
+    })
+    .setData(barTimes.map((t) => ({ time: t as UTCTimestamp, value: 0 })));
 }
 
 /**
