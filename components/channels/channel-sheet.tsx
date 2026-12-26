@@ -26,6 +26,8 @@ interface ChannelSheetProps {
   onSave: (input: ChannelSaveInput) => Promise<boolean>
   onRotate: (channel: ChannelRow) => Promise<void>
   onCopy: (channel: ChannelRow) => void
+  /** Shown above the strategy picks: what trades without this channel. */
+  children?: React.ReactNode
 }
 
 function Field({ label, htmlFor, hint, children }: { label: string; htmlFor?: string; hint?: string; children: React.ReactNode }) {
@@ -151,7 +153,7 @@ export function ChannelSheet(props: ChannelSheetProps) {
   )
 }
 
-function ChannelForm({ channel, channels, strategies, accounts, accountColor, onOpenChange, onSave, onRotate, onCopy }: ChannelSheetProps) {
+function ChannelForm({ channel, channels, strategies, accounts, accountColor, onOpenChange, onSave, onRotate, onCopy, children }: ChannelSheetProps) {
   const code = channel?.code ?? null
   const [name, setName] = useState(channel?.name ?? "")
   const [account, setAccount] = useState(channel?.account_number ?? accounts[0]?.account_number ?? "")
@@ -217,7 +219,7 @@ function ChannelForm({ channel, channels, strategies, accounts, accountColor, on
             id="channel-name"
             value={name}
             onChange={(e) => { setName(e.target.value); setShowValidation(false) }}
-            placeholder="e.g. SPY 0DTE"
+            placeholder="e.g. SPY breakouts"
             className={cn("h-11", showValidation && !name.trim() && "ring-2 ring-destructive/60")}
             aria-invalid={showValidation && !name.trim()}
           />
@@ -263,6 +265,8 @@ function ChannelForm({ channel, channels, strategies, accounts, accountColor, on
           </Select>
           {showValidation && !account && <p className="text-xs text-destructive">Pick an account</p>}
         </Field>
+
+        {children}
 
         <fieldset className="space-y-2">
           <div className="flex items-baseline justify-between gap-2">

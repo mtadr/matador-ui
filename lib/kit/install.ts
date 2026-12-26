@@ -9,11 +9,30 @@ export function sampleBook(): Book {
   return book;
 }
 
-/** A short pause, so loading states show the way they would with a real server. */
-const pause = (signal?: AbortSignal | null) => new Promise<void>((resolve, reject) => {
+/** How long a screen's first requests take, so its loading screen shows as it would with a real server. */
+const FIRST_LOAD_MS = 800;
+const LATER_MS = 60;
+/** Requests sent this soon after a screen opens are its first ones. */
+const OPENING_MS = 300;
+
+let screen = '';
+let openedAt = 0;
+
+/** A new page, Automation tab or account in view starts a new screen. */
+function waitFor(method: string): number {
+  const { pathname, search } = window.location;
+  const now = [pathname, new URLSearchParams(search).get('tab'), sampleBook().scope].join('|');
+  if (now !== screen) {
+    screen = now;
+    openedAt = Date.now();
+  }
+  return method === 'GET' && Date.now() - openedAt < OPENING_MS ? FIRST_LOAD_MS : LATER_MS;
+}
+
+const pause = (ms: number, signal?: AbortSignal | null) => new Promise<void>((resolve, reject) => {
   const abort = () => reject(new DOMException('The request was canceled', 'AbortError'));
   if (signal?.aborted) return abort();
-  const timer = setTimeout(resolve, 60);
+  const timer = setTimeout(resolve, ms);
   signal?.addEventListener('abort', () => { clearTimeout(timer); abort(); }, { once: true });
 });
 
@@ -42,10 +61,11 @@ export function installSampleApi(): void {
     const request = input instanceof Request ? input : null;
     const url = new URL(request ? request.url : String(input), window.location.href);
     if (url.origin !== window.location.origin || !url.pathname.startsWith('/api/')) return network(input, init);
-    await pause(init?.signal ?? request?.signal);
+    const method = (init?.method ?? request?.method ?? 'GET').toUpperCase();
+    await pause(waitFor(method), init?.signal ?? request?.signal);
     const raw = init?.body ?? (request ? await request.text() : null);
     const body = typeof raw === 'string' && raw ? JSON.parse(raw) : {};
-    const response = answer(sampleBook(), (init?.method ?? request?.method ?? 'GET').toUpperCase(), url, body);
+    const response = answer(sampleBook(), method, url, body);
     setTimeout(announceChanges);
     return response;
   };

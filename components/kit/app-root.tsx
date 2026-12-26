@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { observer } from 'mobx-react-lite';
 import { AppShell } from '@/components/kit/app-shell';
 import { isActivePath } from '@/components/kit/nav';
+import { StartScreen } from '@/components/kit/start-screen';
 import { useSession } from '@/components/kit/use-session';
 import { ThemeProvider } from '@/components/theme-provider';
 import { SidebarProvider } from '@/components/ui/sidebar';
@@ -84,7 +85,7 @@ const Screens = observer(function Screens({ children }: { children: React.ReactN
   }, [context, show]);
 
   // The sample data depends on today's date, so screens draw in the browser only.
-  if (!view) return <div className="flex min-h-screen items-center justify-center text-muted-foreground">Loading sample data…</div>;
+  if (!view) return <StartScreen />;
   return <AppShell>{children}</AppShell>;
 });
 
@@ -97,7 +98,7 @@ function SignInGate({ children }: { children: React.ReactNode }) {
     if (session === null && !onLogin) router.replace('/login');
   }, [session, onLogin, router]);
   if (onLogin) return children;
-  return session ? <Screens>{children}</Screens> : null;
+  return session ? <Screens>{children}</Screens> : <StartScreen />;
 }
 
 export function AppRoot({ children }: { children: React.ReactNode }) {

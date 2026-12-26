@@ -7,7 +7,7 @@ nothing is sent anywhere.
 
 | File in `lib/kit/` | What it does |
 |---|---|
-| `install.ts` | Catches `fetch('/api/...')` and answers it. Other requests pass through |
+| `install.ts` | Catches `fetch('/api/...')` and answers it. Other requests pass through. A screen's first requests take 0.8 seconds, so its loading screen shows: change `FIRST_LOAD_MS` to `0` to turn that off |
 | `api.ts` | The list of paths and their answers |
 | `book.ts` | Accounts, cash, open trades, waiting orders, notes. Opens and closes trades |
 | `market.ts` | Stock prices, option prices, chart bars |

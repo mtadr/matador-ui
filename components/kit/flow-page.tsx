@@ -7,11 +7,11 @@ import { FullPageView } from '@/components/full-page-view';
 import { FlowFeed, type Feed } from '@/components/kit/flow-feed';
 import { SignalView } from '@/components/kit/signal-view';
 import { AuditLogButton, SignalDetailPhoneHeader, SignalHeaderChips } from '@/components/signal-detail-header';
+import { PageSkeleton } from '@/components/page-skeleton';
 import { NotificationItem } from '@/components/signal-item';
 import { Button } from '@/components/ui/button';
 import { isAbortError, useAbortableFetch } from '@/hooks/useAbortableFetch';
 import type { FlowSignal } from '@/lib/kit/signals';
-import { cn } from '@/lib/utils';
 
 const REFRESH_MS = 30_000;
 
@@ -45,13 +45,13 @@ function useFlowDay(day: string | null) {
 
 const dayLabel = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
 
-function DayNav({ feed, onPick }: { feed: Feed; onPick: (day: string | null) => void }) {
+function DayNav({ feed, onPick }: { feed: Feed | undefined; onPick: (day: string | null) => void }) {
   const button = 'h-10 w-10 rounded-[10px] p-0 text-muted-foreground/60 hover:text-foreground';
   return (
     <div className="flex items-center justify-between px-4 py-1.5">
-      <Button variant="ghost" size="sm" aria-label="Previous day" className={button} onClick={() => onPick(feed.previous)}><ChevronLeft className="h-4 w-4" /></Button>
-      <span className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">{dayLabel(feed.date)}</span>
-      <Button variant="ghost" size="sm" aria-label="Next day" className={button} disabled={feed.next === null} onClick={() => onPick(feed.next)}><ChevronRight className="h-4 w-4" /></Button>
+      <Button variant="ghost" size="sm" aria-label="Previous day" className={button} disabled={!feed} onClick={() => feed && onPick(feed.previous)}><ChevronLeft className="h-4 w-4" /></Button>
+      <span className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">{feed ? dayLabel(feed.date) : '…'}</span>
+      <Button variant="ghost" size="sm" aria-label="Next day" className={button} disabled={!feed?.next} onClick={() => feed && onPick(feed.next)}><ChevronRight className="h-4 w-4" /></Button>
     </div>
   );
 }
@@ -90,9 +90,11 @@ export function FlowPage() {
   /** Phones show one side at a time; the title switches between them. */
   const [phoneView, setPhoneView] = useState<'signals' | 'flow'>('signals');
   const { data, error } = useFlowDay(day);
-  if (!data) return <p className={cn('p-6', error ? 'text-destructive' : 'text-muted-foreground')}>{error ?? 'Loading Flow…'}</p>;
+  if (!data && error) return <p className="p-6 text-destructive">{error}</p>;
 
-  const { feed, signals } = data;
+  // The page's own bars stay on screen while the day loads.
+  const feed = data?.feed;
+  const signals = data?.signals ?? [];
   const term = search.trim().toLowerCase();
   const shown = signals.filter((s) => [s.ticker, s.comment, s.channel_name, s.action].some((v) => v?.toLowerCase().includes(term)));
   const signal = signals.find((s) => s.id === selected);
@@ -102,8 +104,8 @@ export function FlowPage() {
     setDay(next);
   };
   const detail = signal && <SignalView signal={signal} onOpenRelated={(r) => { setDay(r.date); setSelected(r.id); }} />;
-  const list = <SignalList signals={shown} selected={selected} searching={term !== ''} onSelect={setSelected} />;
-  const news = <FlowFeed feed={feed} onPreviousDay={() => pickDay(feed.previous)} />;
+  const list = !data ? <p className="py-4 text-center text-sm text-muted-foreground">Loading…</p> : <SignalList signals={shown} selected={selected} searching={term !== ''} onSelect={setSelected} />;
+  const news = !feed ? <div className="px-3 py-4 md:px-6"><PageSkeleton header={false} statusText="Loading feed…" /></div> : <FlowFeed feed={feed} onPreviousDay={() => pickDay(feed.previous)} />;
   const other = phoneView === 'signals' ? 'Flow' : 'Signals';
   return (
     <>
@@ -141,7 +143,7 @@ export function FlowPage() {
           <DayNav feed={feed} onPick={pickDay} />
           <div className="flex-1 overflow-y-auto">{list}</div>
         </aside>
-        <section key={signal?.id ?? feed.date} className="flex-1 overflow-y-auto rounded-l-3xl bg-panel">
+        <section key={signal?.id ?? feed?.date} className="flex-1 overflow-y-auto rounded-l-3xl bg-panel">
           {signal ? (
             <>
               <div className="flex items-start justify-between gap-3 px-8 pb-2 pt-3">

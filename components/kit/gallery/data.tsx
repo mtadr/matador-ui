@@ -2,8 +2,10 @@
 
 import { useMemo, useState } from 'react';
 import { Coins, Info } from 'lucide-react';
+import { DashboardSkeleton } from '@/components/dashboard-skeleton';
 import { EmptyState } from '@/components/empty-state';
 import { Specimen } from '@/components/kit/gallery/specimen';
+import { PageSkeleton } from '@/components/page-skeleton';
 import { PriceChart } from '@/components/price-chart';
 import { AccountTag, ErrorState, LoadingRows, ModeChip, RowCard, RowSwitch } from '@/components/strategies/section-ui';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -46,8 +48,11 @@ export function States() {
     <>
       <Specimen name="Empty" file="components/empty-state.tsx" className="block"><EmptyState icon={Coins} size="sm" title="No open trades" description="Trades you place show up here." /></Specimen>
       <Specimen name="Empty, for a large panel" file="components/empty-state-tape.tsx" className="block"><EmptyState variant="tape" size="sm" title="No trades this day" description="Pick another day to see its trades." /></Specimen>
-      <Specimen name="Loading" file="components/strategies/section-ui.tsx" className="block"><div className="rounded-[14px] bg-background p-2"><LoadingRows count={2} /></div></Specimen>
+      <Specimen name="Loading, rows" file="components/strategies/section-ui.tsx" className="block"><div className="rounded-[14px] bg-background p-2"><LoadingRows count={2} /></div></Specimen>
       <Specimen name="Error" file="components/strategies/section-ui.tsx" className="block"><ErrorState title="This did not load" message="Check your connection and try again." onRetry={() => undefined} /></Specimen>
+      <Specimen name="Loading, dashboard" file="components/dashboard-skeleton.tsx" wide className="block"><div className="rounded-[14px] bg-background p-4"><DashboardSkeleton /></div></Specimen>
+      <Specimen name="Loading, list page" file="components/page-skeleton.tsx" className="block"><div className="rounded-[14px] bg-background p-4"><PageSkeleton statusText="Loading positions…" /></div></Specimen>
+      <Specimen name="Loading, chart page" file="components/page-skeleton.tsx" className="block"><div className="rounded-[14px] bg-background p-4"><PageSkeleton variant="chart" statusText="Loading briefing…" /></div></Specimen>
       <Specimen name="Alerts" file="components/ui/alert.tsx" wide className="grid gap-3 md:grid-cols-2">
         <Alert><Info className="h-4 w-4" /><AlertTitle>The market is closed</AlertTitle><AlertDescription>Orders wait until the next open.</AlertDescription></Alert>
         <Alert variant="destructive"><Info className="h-4 w-4" /><AlertTitle>Order rejected</AlertTitle><AlertDescription>There is not enough buying power.</AlertDescription></Alert>

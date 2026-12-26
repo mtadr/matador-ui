@@ -4,9 +4,9 @@ import { useEffect, useState } from 'react';
 import { Telescope } from 'lucide-react';
 import { BriefingGrid, MarketContextCard } from '@/app/research/research-briefing';
 import { CARD_HEAD, type DailyWatchlistRow } from '@/app/research/research-types';
+import { PageSkeleton } from '@/components/page-skeleton';
 import { PriceChart } from '@/components/price-chart';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
 import { isAbortError, useAbortableFetch } from '@/hooks/useAbortableFetch';
 import { cn } from '@/lib/utils';
 
@@ -38,7 +38,7 @@ export default function ResearchPage() {
         <p className="mt-2 text-muted-foreground">Sample morning briefing, written from the kit&apos;s made-up prices.</p>
       </div>
       {failed && <p className="text-sm text-destructive">The briefing did not load. Reload the page to try again.</p>}
-      {!row && !failed && <Skeleton className="h-72 w-full rounded-[18px]" />}
+      {!row && !failed && <PageSkeleton variant="chart" header={false} statusText="Loading briefing…" />}
       {row && <Briefing row={row} />}
     </div>
   );

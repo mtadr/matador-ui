@@ -1,11 +1,9 @@
 'use client';
 
-import { useContext, useEffect, useState } from 'react';
-import { observer } from 'mobx-react-lite';
+import { useEffect, useState } from 'react';
 import { EmptyState } from '@/components/empty-state';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { AppContext } from '@/contexts/context';
 import { isAbortError, useAbortableFetch } from '@/hooks/useAbortableFetch';
 import { cn } from '@/lib/utils';
 import { parseOptionSymbol } from '@/utils/option-utils';
@@ -52,10 +50,8 @@ function HoldingCard({ holding: h }: { holding: Holding }) {
   );
 }
 
-/** The live account's open trades. The kit shows them and cannot trade them. */
-export const LiveHoldings = observer(function LiveHoldings() {
-  const context = useContext(AppContext);
-  const account = context.isAllAccounts ? null : context.accountNumbers[context.selectedAccountIndex ?? 0];
+/** The live account's open trades; null until the first answer. */
+export function useLiveHoldings(account: string | null): Holding[] | null {
   const [holdings, setHoldings] = useState<Holding[] | null>(null);
   const { abortableFetch } = useAbortableFetch();
 
@@ -72,8 +68,11 @@ export const LiveHoldings = observer(function LiveHoldings() {
     const timer = setInterval(load, REFRESH_MS);
     return () => clearInterval(timer);
   }, [abortableFetch, account]);
+  return holdings;
+}
 
-  if (!holdings) return null;
+/** The kit shows live trades and cannot trade them. */
+export function LiveHoldings({ holdings }: { holdings: Holding[] }) {
   const cost = holdings.reduce((n, h) => n + h['cost-basis'], 0);
   const profit = holdings.reduce((n, h) => n + h['unrealized-pnl'], 0);
   return (
@@ -110,4 +109,4 @@ export const LiveHoldings = observer(function LiveHoldings() {
       )}
     </section>
   );
-});
+}
