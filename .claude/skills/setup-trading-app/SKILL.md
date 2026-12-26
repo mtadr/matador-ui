@@ -33,12 +33,14 @@ Skip what is already done.
    git clone https://github.com/mtadr/matador-ui.git
    ```
 
-   If GitHub answers "not found", the person has no access yet. Tell them to
-   sign in to GitHub, or to reply to the email that sent them here. Stop there.
+   If GitHub asks for a username or answers "not found", the kit is not open to
+   them yet. Do not ask for a password. Send them to <https://mtadr.com/contact>
+   and stop there.
 3. In the project, run `npm ci`, then `npm run dev`. To only look at the kit, they
    can run `docker compose up --build` instead. Neither one needs a key, a
    database, a Google login or a broker.
-4. Open <http://localhost:3000>, or the address it prints. The login is a sample:
+4. Open <http://localhost:3000>, or the address it prints. The first page can take
+   up to a minute on a slow computer and stays dark until then. The login is a sample:
    any email works, and the kit sends no mail. Show them the Dashboard, Trade and Automation pages.
 
 Say plainly what they have: **working screens on made-up data. No server, no
