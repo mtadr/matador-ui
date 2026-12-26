@@ -2,6 +2,8 @@
  * The audit log of a sample signal: one row for each step, with the data that
  * step worked on. The steps, names and data are made up for this kit.
  */
+import { MINUTE } from '@/lib/kit/clock';
+import { seedOf } from '@/lib/kit/random';
 import type { SignalChain, SignalOrder, SignalPosition } from '@/lib/kit/signals';
 import type { Notification } from '@/types/notification';
 
@@ -20,9 +22,25 @@ const rowsOf = (signal: Notification, steps: Step[]): AuditRow[] => steps.map(([
   id: signal.id * 10 + i, event_name: name, is_error: isError, data, created_at: new Date(Date.parse(signal.created_at) + ms).toISOString(),
 }));
 
-const received = (signal: Notification): Step => [0, 'signal.received', {
-  signalId: signal.id, source: signal.channel_name, ticker: signal.ticker, side: signal.action, event: signal.event,
-  price: signal.price, barMinutes: signal.interval, comment: signal.comment, sample: true,
+/** The alert as a charting tool would post it to a channel's webhook. Every value is text. */
+function alertJson(signal: Notification): Record<string, string> {
+  const [, stop, atr] = /Stop @ \$([\d.]+) \(ATR: ([\d.]+)\)/.exec(signal.comment ?? '') ?? [];
+  const up = signal.market_position === 'long';
+  const at = Date.parse(signal.created_at);
+  return {
+    version: '1.0', algo: `${signal.channel_name} (sample)`, ticker: signal.ticker, timeframe: String(signal.interval),
+    strategy: signal.strategy_name ?? '', event: signal.event ?? 'entry', action: signal.action, reason: signal.comment ?? '', regime: 'normal',
+    price: signal.price.toFixed(2), volume: String(40_000 + (seedOf(`volume ${signal.id}`) % 900_000)),
+    ...(stop && { stop, tp: (signal.price + 3 * Number(atr) * (up ? 1 : -1)).toFixed(2), atr }),
+    bar_time: String(at - (at % MINUTE)),
+  };
+}
+
+/** Always the first row: the notification as it arrived, and where it was sent. */
+const received = (signal: Notification, more: Record<string, unknown> = {}): Step => [0, 'notification_received', {
+  payload: alertJson(signal),
+  channel_code: `demo-${(signal.channel_name ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-')}`, channel_name: signal.channel_name,
+  strategy_id: 1 + (seedOf(signal.strategy_name ?? '') % 90), strategy_name: signal.strategy_name, ...more,
 }];
 
 const orderData = (order: SignalOrder) => ({
@@ -62,9 +80,7 @@ export function openedLog(signal: Notification, order: SignalOrder, position: Si
 }
 
 export function closedLog(signal: Notification, order: SignalOrder, position: SignalPosition, atBell: boolean): AuditRow[] {
-  const start: Step = atBell
-    ? [0, 'close.started', { why: 'Market close', minutesBeforeBell: 2, ticker: signal.ticker, sample: true }]
-    : received(signal);
+  const start = received(signal, atBell ? { source: 'market_close', minutes_before_bell: 2 } : {});
   return rowsOf(signal, [
     start,
     [90, 'trade.found', { symbol: position.symbol, quantity: position.quantity, openPrice: position.openPrice, openedAt: position.openAt }],

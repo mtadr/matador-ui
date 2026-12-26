@@ -336,6 +336,9 @@ test('the latest day shows each kind of trade, a market close and a rejected ord
     assert.ok(atBell.length >= 3 && atBell.every((s) => s.event === 'exit' && Date.parse(s.created_at) === marketCloseTime(day)));
     for (const s of signals) {
       const names = s.audit.map((row) => row.event_name);
+      assert.equal(names[0], 'notification_received');
+      const { payload } = s.audit[0].data as { payload: Record<string, string> };
+      assert.deepEqual([payload.ticker, payload.action, payload.event, payload.price], [s.ticker, s.action, s.event, s.price.toFixed(2)]);
       assert.ok(names.length >= 2 && new Set(names).size === names.length);
       assert.equal(s.audit.some((row) => row.is_error), s.outcome.kind === 'failed');
       const isOption = s.position ? s.position.kind !== 'stock' : s.order !== null;

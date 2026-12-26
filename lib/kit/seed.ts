@@ -155,6 +155,8 @@ export const TRADE_PAGE = { symbol: 'SPY', recents: ['SPY', 'QQQ', 'NVDA', 'AAPL
 
 /** The week-review note goes on the last Friday (or last day of a short week) that has no other note. */
 export const WEEK_REVIEW = NOTES.week;
+/** Goes on every half day in the sample history. */
+export const HALF_DAY: ScriptedNote = { text: 'Half day. The closing bell rings at 1:00 PM ET, and trading is thin before the holiday. Check open trades by noon.', impact: 1, color: 'sky-400' };
 
 /** Closed spreads in the Spreads account, by how many trading days ago they opened and closed. */
 export const CLOSED_SPREADS = [

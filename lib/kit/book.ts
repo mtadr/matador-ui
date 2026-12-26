@@ -8,11 +8,12 @@ import { comboBook } from '@/lib/kit/combo';
 import {
   contractSymbol, expirations, listingOf, nearestStrike, optionQuote, parseContract, stockPrice, type Contract, type OptionKind,
 } from '@/lib/kit/market';
-import { ACCOUNTS, BIG_MONTH, CHANNELS, CLOSED_SPREADS, DEV, LIVE, LIVE_SCRIPT, MAIN, SCRIPT, SPREADS, START_WITH_OPEN_TRADES, STRATEGIES, WEEK_REVIEW, type Account, type OpenTrades, type ScriptedNote, type ScriptedTrade } from '@/lib/kit/seed';
+import { ACCOUNTS, BIG_MONTH, CHANNELS, CLOSED_SPREADS, DEV, HALF_DAY, LIVE, LIVE_SCRIPT, MAIN, SCRIPT, SPREADS, START_WITH_OPEN_TRADES, STRATEGIES, WEEK_REVIEW, type Account, type OpenTrades, type ScriptedNote, type ScriptedTrade } from '@/lib/kit/seed';
 import { hash01, seedOf } from '@/lib/kit/random';
 import { RULES } from '@/lib/kit/rules';
 import { ARCHIVED } from '@/lib/kit/archived-signals';
 import { SIGNALS } from '@/lib/kit/signals';
+import { getMarketHoliday } from '@/lib/marketHours';
 import { roundToTick } from '@/lib/priceTick';
 import { classifyVertical, type VerticalShape } from '@/lib/spreadMath';
 import { structureSymbol } from '@/lib/spreadDisplay';
@@ -376,6 +377,7 @@ export class Book {
     const free = days.filter((_, i) => !SCRIPT[i].note);
     const friday = [...free].reverse().find((d) => weekday(d) === 5) ?? free[free.length - 1];
     this.addNote(friday, WEEK_REVIEW);
+    days.filter((d, i) => getMarketHoliday(d)?.type === 'early-close' && d !== friday && !SCRIPT[i].note).forEach((d) => this.addNote(d, HALF_DAY));
     for (const s of CLOSED_SPREADS) {
       const legs = verticalLegs(s.symbol, s.kind, s.effect, s.width, etTime(days[days.length - s.opened], '10:20'), 28);
       const openAt = etTime(days[days.length - s.opened], '10:20');

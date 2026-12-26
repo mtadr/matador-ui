@@ -94,7 +94,7 @@ interface PhoneHeaderProps {
 
 export function SignalDetailPhoneHeader({ notification, auditOpen, auditHasError, onBack, onOpenAudit }: PhoneHeaderProps) {
   return (
-    <div data-signal-phone-header className="px-2 py-1 min-h-12 shrink-0 flex items-start gap-1">
+    <div data-signal-phone-header className="pl-2 pr-4 py-2 min-h-12 shrink-0 flex items-start gap-1">
       <Button
         variant="ghost"
         size="sm"

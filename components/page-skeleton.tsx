@@ -21,6 +21,7 @@ interface PageSkeletonProps {
    * on screen above the skeleton (Research).
    */
   header?: boolean
+  showQuote?: boolean
   className?: string
 }
 
@@ -37,6 +38,7 @@ export function PageSkeleton({
   variant = "list",
   statusText = "Loading…",
   header = true,
+  showQuote = true,
   className,
 }: PageSkeletonProps) {
   const quote = useMotivationQuote()
@@ -71,9 +73,11 @@ export function PageSkeleton({
         {variant === "chart" ? <ChartBlocks /> : <ListBlocks />}
       </div>
 
-      <p className="text-[11.5px] text-card-sub pt-1" aria-hidden="true">
-        {quote}
-      </p>
+      {showQuote && (
+        <p className="text-[11.5px] text-card-sub pt-1" aria-hidden="true">
+          {quote}
+        </p>
+      )}
     </div>
   )
 }

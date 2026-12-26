@@ -7,8 +7,8 @@ import { AIChatSlideOver } from '@/components/ai-chat/AIChatSlideOver';
 import { AIChatProvider } from '@/contexts/AIChatContext';
 import { AppShell } from '@/components/kit/app-shell';
 import { isActivePath } from '@/components/kit/nav';
-import { StartScreen } from '@/components/kit/start-screen';
 import { useSession } from '@/components/kit/use-session';
+import { StartSkeleton } from '@/components/start-skeleton';
 import { ThemeProvider } from '@/components/theme-provider';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { Toaster } from '@/components/ui/sonner';
@@ -87,7 +87,7 @@ const Screens = observer(function Screens({ children }: { children: React.ReactN
   }, [context, show]);
 
   // The sample data depends on today's date, so screens draw in the browser only.
-  if (!view) return <StartScreen />;
+  if (!view) return <StartSkeleton />;
   return (
     <AIChatProvider>
       <AppShell>{children}</AppShell>
@@ -107,7 +107,7 @@ function SignInGate({ children }: { children: React.ReactNode }) {
   }, [session, onLogin, router]);
   if (onLogin) return children;
   if (session && onboarding) return children;
-  return session ? <Screens>{children}</Screens> : <StartScreen />;
+  return session ? <Screens>{children}</Screens> : <StartSkeleton />;
 }
 
 export function AppRoot({ children }: { children: React.ReactNode }) {

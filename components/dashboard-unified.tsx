@@ -10,7 +10,7 @@ import { DayTradesList } from '@/components/calendar/day-trades-list';
 import { GainOnCapitalTile } from '@/components/calendar/gain-on-capital-tile';
 import { KPI_CAPTION, KPI_ROW_GRID, KpiScrollRow } from '@/components/kpi-scroll-row';
 import type { BuyingPowerUsage } from '@/hooks/useSessionBuyingPowerToday';
-import { JournalDot, useJournalDays } from '@/components/kit/journal-days';
+import { JournalDot, useJournalDays } from '@/components/calendar/journal-days';
 import { DashboardPnlSummary } from '@/components/dashboard-pnl-summary';
 import { EconomicCalendar } from '@/components/economic-calendar';
 import { EarningsCalendar } from '@/components/earnings-calendar';
@@ -274,6 +274,9 @@ type BalanceTileSpec = {
   opensNetLiq: boolean;
 };
 
+/** Always square. The cell is a container, so its chips shrink with it. */
+const DAY_CELL_WIDE = '@container aspect-square p-2 text-sm';
+
 const MONTH_NAV_CHIP = 'pointer-events-none absolute inset-0 flex items-center justify-center sm:pointer-events-auto sm:static sm:ml-2 sm:justify-start';
 const MONTH_NAV_SPINNER = 'h-10 w-10 rounded-full border-2 border-primary/30 border-t-primary animate-spin sm:h-4 sm:w-4';
 
@@ -532,7 +535,7 @@ export function UnifiedDashboard({ transactions, liquidity, transactionMode, onT
     }
   }, [modalDay, context.selectedAccountIndex, abortableFetch]);
 
-  const journalDays = useJournalDays(journalNotes);
+  const journalDays = useJournalDays(journalNotes, context.selectedAccountIndex);
 
   const addJournalNote = async () => {
     if (!modalDay || !newJournalNote.trim()) return;
@@ -1120,14 +1123,14 @@ export function UnifiedDashboard({ transactions, liquidity, transactionMode, onT
 
   const getLabelClasses = (pnl: number) => {
     return pnl >= 0
-      ? "bg-[rgba(62,215,140,0.9)] text-[#0a231a] px-1 sm:px-3 py-0.5 sm:py-1 rounded-[9px] text-meta sm:text-[12.5px] font-bold font-mono"
-      : "bg-[rgba(244,63,94,0.9)] text-white px-1 sm:px-3 py-0.5 sm:py-1 rounded-[9px] text-meta sm:text-[12.5px] font-bold font-mono";
+      ? "bg-[rgba(62,215,140,0.9)] text-[#0a231a] px-0.5 sm:px-1 @min-[100px]:px-3 py-0.5 @min-[100px]:py-1 rounded-[9px] text-meta sm:text-[12.5px] font-bold font-mono"
+      : "bg-[rgba(244,63,94,0.9)] text-white px-0.5 sm:px-1 @min-[100px]:px-3 py-0.5 @min-[100px]:py-1 rounded-[9px] text-meta sm:text-[12.5px] font-bold font-mono";
   };
 
   const getWinRateLabelClasses = (pnl: number) => {
     return pnl >= 0
-      ? "bg-[rgba(62,215,140,0.14)] text-primary px-1.5 sm:px-2 py-0.5 rounded-[7px] text-meta font-semibold font-mono"
-      : "bg-[rgba(244,63,94,0.14)] text-destructive px-1.5 sm:px-2 py-0.5 rounded-[7px] text-meta font-semibold font-mono";
+      ? "bg-[rgba(62,215,140,0.14)] text-primary px-0.5 sm:px-1 @min-[100px]:px-2 py-0.5 rounded-[7px] text-meta font-semibold font-mono"
+      : "bg-[rgba(244,63,94,0.14)] text-destructive px-0.5 sm:px-1 @min-[100px]:px-2 py-0.5 rounded-[7px] text-meta font-semibold font-mono";
   };
 
   // Responsive mobile detection
@@ -1448,7 +1451,7 @@ export function UnifiedDashboard({ transactions, liquidity, transactionMode, onT
                     key={index}
                     className={`
                       ${getDayBoxClasses(day)}
-                      ${isMobile ? 'min-h-12 p-1 text-xs' : 'aspect-square w-full min-h-[132px] p-2 text-sm'}
+                      ${isMobile ? 'min-h-[68px] p-1 text-xs' : DAY_CELL_WIDE}
                       min-w-0 overflow-hidden
                       rounded-[14px] cursor-pointer transition-colors
                       ${day.hasData ? 'hover:bg-hover' : ''}
@@ -1466,9 +1469,14 @@ export function UnifiedDashboard({ transactions, liquidity, transactionMode, onT
                       if (day.isCurrentMonth) setModalDay(day);
                     }}
                   >
-                    <div className="h-full flex flex-col justify-between">
+                    <div className="h-full min-w-0 flex flex-col justify-between">
                       <div className="flex items-start justify-between">
-                        <JournalDot color={journalDays[format(day.date, 'yyyy-MM-dd')]} />
+                        <span className="flex items-center gap-0.5 sm:gap-1">
+                          <JournalDot color={journalDays[format(day.date, 'yyyy-MM-dd')]} />
+                          {dayHoliday && (
+                            <span className="text-[10px] leading-none sm:text-sm sm:leading-none" role="img" aria-label={`${dayHoliday.name}, ${holidayStatus}`}>🏖️</span>
+                          )}
+                        </span>
                         {/* Show month abbreviation and day together on the first day of the month */}
                         {format(day.date, 'd') === '1' && day.isCurrentMonth ? (
                           <span className={`text-xs font-semibold ${isAnchorDay(day.date) ? 'text-accent-purple' : 'text-muted-foreground'}`}>
@@ -1481,34 +1489,39 @@ export function UnifiedDashboard({ transactions, liquidity, transactionMode, onT
                         )}
                       </div>
 
-                      {/* Market Holiday Indicator */}
-                      {dayHoliday && (
-                        <div className="text-center flex-1 flex flex-col items-center justify-center gap-0.5">
-                          {!day.hasData && <span className={isMobile ? "text-lg" : "text-2xl"}>🏖️</span>}
-                          <div className="max-w-full truncate px-0.5 text-micro font-semibold leading-tight text-muted-foreground">
-                            {isMobile ? dayHoliday.name.split(' ')[0] : dayHoliday.name.length > 20 ? dayHoliday.name.substring(0, 18) + '...' : dayHoliday.name}
-                          </div>
-                          <div className="max-w-full truncate px-0.5 text-micro font-medium leading-tight text-card-sub">
-                            {dayHoliday.type === 'early-close' ? `Early ${dayHoliday.closeTime}` : 'Closed'}
-                          </div>
+                      {/* The holiday's name, on days without chips */}
+                      {dayHoliday && !day.hasData && (
+                        <div className="flex flex-1 flex-col items-center justify-center gap-0.5 text-center text-micro leading-tight" aria-hidden="true">
+                          {!isMobile && (
+                            <span className="line-clamp-2 max-w-full font-semibold text-muted-foreground">{dayHoliday.name}</span>
+                          )}
+                          <span className="max-w-full truncate font-medium text-card-sub">
+                            {dayHoliday.type === 'early-close' ? `${isMobile ? '' : 'Closes '}${(dayHoliday.closeTime ?? '').replace(':00', '').replace(' ET', '')}` : 'Closed'}
+                          </span>
                         </div>
                       )}
 
                       {day.hasData && (
-                        <div className="flex flex-col items-center space-y-0.5 sm:space-y-1">
+                        <div className="flex flex-col items-center gap-0.5 @min-[100px]:gap-1">
                           <div className={getLabelClasses(day.pnl ?? 0)}>
                             {TradingDataService.formatNumber(day.pnl ?? 0)}
                           </div>
-                          {day.winRate >= 0 && (
-                            <div className={getWinRateLabelClasses(day.pnl ?? 0)}>
-                              {day.winRate}%
-                            </div>
-                          )}
-                            {day.openCount && day.openCount > 0 && (
-                              <div className="bg-[rgba(34,211,238,0.14)] text-accent-cyan px-1.5 py-0.5 rounded-[7px] text-meta font-semibold font-mono">
-                                {day.openCount} open
+                          {/* Side by side in a small cell, stacked in a big one. */}
+                          <div className="flex flex-wrap items-center justify-center gap-0.5 @min-[100px]:flex-col @min-[100px]:gap-1">
+                            {day.winRate >= 0 && (
+                              <div className={getWinRateLabelClasses(day.pnl ?? 0)}>
+                                {day.winRate}%
                               </div>
                             )}
+                            {(day.openCount ?? 0) > 0 && (
+                              <div
+                                className="bg-[rgba(34,211,238,0.14)] text-accent-cyan px-0.5 sm:px-1 @min-[100px]:px-1.5 py-0.5 rounded-[7px] text-meta font-semibold font-mono"
+                                title={`${day.openCount} open`}
+                              >
+                                {day.openCount}<span className="sr-only @min-[100px]:not-sr-only"> open</span>
+                              </div>
+                            )}
+                          </div>
                         </div>
                       )}
                     </div>

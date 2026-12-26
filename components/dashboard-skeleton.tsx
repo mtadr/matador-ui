@@ -31,6 +31,7 @@ const CALENDAR_CELLS = 35;
 interface DashboardSkeletonProps {
   // e.g. "Aggregating 3 accounts…" — defaults to a generic loading line.
   statusText?: string;
+  showQuote?: boolean;
 }
 
 /**
@@ -39,7 +40,7 @@ interface DashboardSkeletonProps {
  * UnifiedDashboard; calendar cells pulse in a diagonal wave (staggered
  * animation delays) so the page reads as actively working, not stalled.
  */
-export function DashboardSkeleton({ statusText = 'Loading account data…' }: DashboardSkeletonProps) {
+export function DashboardSkeleton({ statusText = 'Loading account data…', showQuote = true }: DashboardSkeletonProps) {
   const quote = useMotivationQuote();
 
   // role="status" + aria-live announce the status line once; the blocks and
@@ -72,7 +73,7 @@ export function DashboardSkeleton({ statusText = 'Loading account data…' }: Da
       <div className="flex items-center gap-2 text-[12.5px] text-muted-foreground">
         <div className="w-3.5 h-3.5 border-2 border-primary/30 border-t-primary rounded-full animate-spin shrink-0" aria-hidden="true" />
         <span>{statusText}</span>
-        <span className="hidden sm:inline text-[#5c666f] truncate" aria-hidden="true">· {quote}</span>
+        {showQuote && <span className="hidden sm:inline text-[#5c666f] truncate" aria-hidden="true">· {quote}</span>}
       </div>
 
       {/* KPI cards */}
