@@ -503,7 +503,8 @@ function HoldingRow({ holding: h, onClose, closing }: { holding: Holding; onClos
               <span className="ml-1 text-card-sub">{h['expiration-date'] ?? parsed.expiration}</span>
             </span>
           )}
-          {h.dte !== null && (
+          {/* Takes the place of the days left, so the row keeps its height. */}
+          {h.dte !== null && !closing && (
             <span
               className={`text-micro font-semibold uppercase tracking-[0.06em] ${h.dte <= 7 ? 'text-destructive' : 'text-muted-foreground'}`}
               title="Calendar days to expiration"
