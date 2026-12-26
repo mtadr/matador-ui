@@ -18,6 +18,7 @@ import {
 } from "lightweight-charts";
 import { Loader2, Pause, Play, RotateCcw, SkipBack, SkipForward, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cachedGetJson } from "@/lib/httpCache";
 import {
   type CandleStyle,
@@ -584,6 +585,8 @@ export function TradeReplay({
   useEffect(() => {
     if (embedded) return;
     const onKey = (e: KeyboardEvent) => {
+      // An open dropdown keeps its own keys: Escape closes the list, not the player.
+      if (e.target instanceof Element && e.target.closest('[role="listbox"]')) return;
       if (e.key === "Escape") { e.stopPropagation(); return onClose(); }
       if (e.key === " ") { e.preventDefault(); return togglePlay(); }
       if (e.key === "ArrowRight") { e.preventDefault(); return stepToMarker(1); }
@@ -676,9 +679,11 @@ export function TradeReplay({
   const maxGain = shownCount > 0 ? maxGains[shownCount - 1] : undefined;
 
   return (
-    <div className={embedded ? "flex flex-col rounded-[14px] bg-background lg:h-[680px]" : "fixed inset-0 z-50 flex flex-col bg-background/95 backdrop-blur-sm"}>
-      <div className="flex items-center justify-between gap-3 px-4 py-3">
-        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 min-w-0">
+    <div className={embedded ? "flex flex-col rounded-[14px] bg-background h-[760px] lg:h-[680px]" : "fixed inset-0 z-50 flex flex-col bg-background/95 backdrop-blur-sm"}>
+      {/* The date and the close button keep the first line; the chart's
+          controls drop to a line of their own until there is room for both. */}
+      <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-3 2xl:flex-nowrap">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1.5 2xl:flex-none">
           <h2 className="text-lg font-bold tracking-tight truncate">{symbol}</h2>
           {scopeLabel && (
             <span className="truncate text-sm font-mono text-muted-foreground">{scopeLabel}</span>
@@ -697,7 +702,18 @@ export function TradeReplay({
           >
             {badgeLabel ?? "replay"}
           </span>
-          <div className="flex flex-wrap items-center gap-1">
+        </div>
+        <div className="order-last flex w-full flex-wrap items-center gap-1 2xl:order-none 2xl:w-auto">
+            <PlayerSelect
+              label="Bar minutes"
+              value={interval}
+              options={INTERVALS.map((i) => ({ value: i, label: i }))}
+              onChange={(next) => {
+                // Keep the member's place across the re-bucketed tape.
+                setAtSeed(timeline && playheadMs !== timeline.openAt ? etMinutesOf(playheadMs) : null);
+                setIntervalChoice(next);
+              }}
+            />
             {shownContract !== symbol && (
               <ToggleChip on={showOptions} onClick={() => setShowOptions((v) => !v)}>
                 Option prices
@@ -712,32 +728,9 @@ export function TradeReplay({
             <ToggleChip on={follow} onClick={() => setFollow((v) => !v)}>
               Follow playhead
             </ToggleChip>
-          </div>
         </div>
-        <div className="flex items-center gap-2">
-          <div className="hidden sm:flex items-center gap-1">
-            {INTERVALS.map((i) => (
-              <button
-                key={i}
-                type="button"
-                onClick={() => {
-                  if (i === interval) return;
-                  // Keep the member's place across the re-bucketed tape.
-                  setAtSeed(timeline && playheadMs !== timeline.openAt ? etMinutesOf(playheadMs) : null);
-                  setIntervalChoice(i);
-                }}
-                className={cn(
-                  "rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors",
-                  interval === i
-                    ? "bg-foreground text-background"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {i}
-              </button>
-            ))}
-          </div>
-          <span className="text-meta font-mono text-muted-foreground">{date}</span>
+        <div className="flex shrink-0 items-center gap-2 2xl:ml-auto">
+          <span className="whitespace-nowrap text-meta font-mono text-muted-foreground">{date}</span>
           <button
             type="button"
             hidden={embedded}
@@ -750,13 +743,14 @@ export function TradeReplay({
         </div>
       </div>
 
-      {/* Charts take the column's full height; the readouts sit beside them in
-          a fixed-width rail, so the price and option panes get the vertical
-          space instead of being pinched by stat cards stacked underneath. */}
+      {/* The player fits the screen: the price chart takes whatever height the
+          other parts leave. On a desktop the readouts sit beside the charts in
+          a fixed-width rail; below that they are a compact block underneath.
+          Only a very short window (a phone on its side) scrolls. */}
       <div className="flex-1 min-h-0 overflow-y-auto px-4 pb-4 lg:overflow-hidden">
-        <div className="flex flex-col gap-2 lg:h-full lg:min-h-0 lg:flex-row">
-          <div className="flex flex-col gap-2 lg:min-h-0 lg:flex-1">
-            <div className="relative rounded-2xl bg-elevated overflow-hidden h-[46vh] min-h-[260px] lg:h-auto lg:flex-1">
+        <div className="flex h-full flex-col gap-2 lg:min-h-0 lg:flex-row">
+          <div className="flex flex-1 flex-col gap-2 lg:min-h-0">
+            <div className="relative min-h-[180px] flex-1 overflow-hidden rounded-2xl bg-elevated lg:min-h-0">
               <div ref={container} className="absolute inset-0" />
               {status !== "ready" && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-6 text-center text-xs font-mono text-muted-foreground">
@@ -835,7 +829,7 @@ export function TradeReplay({
               </div>
             )}
 
-            <div className="flex shrink-0 flex-wrap items-center gap-2 rounded-2xl bg-elevated px-3 py-2">
+            <div className="flex shrink-0 items-center gap-2 rounded-2xl bg-elevated px-3 py-2">
               <button
                 type="button"
                 onClick={() => stepToMarker(-1)}
@@ -880,36 +874,25 @@ export function TradeReplay({
                   const ratio = Number(e.target.value) / 1000;
                   setPlayheadMs(timeline.start + ratio * (timeline.end - timeline.start));
                 }}
-                className="min-w-24 flex-1 accent-primary"
+                className="min-w-0 flex-1 accent-primary"
               />
-              <span className="w-12 text-right text-xs font-mono text-foreground">
+              <span className="hidden w-12 text-right text-xs font-mono text-foreground sm:inline">
                 {hhmmFmt.format(playheadMs)}
               </span>
-              <div className="flex items-center gap-1">
-                {SPEEDS.map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={() => setSpeed(s)}
-                    className={cn(
-                      "rounded-lg px-2 py-1 text-meta font-mono transition-colors",
-                      speed === s
-                        ? "bg-foreground text-background"
-                        : "bg-chip text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    {s}×
-                  </button>
-                ))}
-              </div>
+              <PlayerSelect
+                label="Playback speed"
+                value={String(speed)}
+                options={SPEEDS.map((s) => ({ value: String(s), label: `${s}×` }))}
+                onChange={(next) => setSpeed(Number(next))}
+              />
             </div>
           </div>
 
-          <aside className="flex flex-col gap-2 lg:w-[340px] lg:shrink-0 lg:min-h-0 lg:overflow-y-auto">
-            <div className="grid shrink-0 grid-cols-2 gap-2">
-              <Stat label="Realized" value={formatSignedDollars(snapshot.realized, 2)} accent={snapshot.realized} />
+          <aside className="flex shrink-0 flex-col gap-2 lg:w-[340px] lg:min-h-0 lg:overflow-y-auto">
+            <div className="grid shrink-0 grid-cols-4 gap-1.5 md:grid-cols-7 lg:grid-cols-2 lg:gap-2">
+              <Stat label="Realized" className="col-span-2 md:col-span-1" value={formatSignedDollars(snapshot.realized, 2)} accent={snapshot.realized} />
               <Stat
-                label="Unrealized"
+                label="Unrealized" className="col-span-2 md:col-span-1"
                 // Nothing open is genuinely flat; something open with no quote
                 // is unknown, and saying "$0.00" for it would be a lie.
                 value={
@@ -934,14 +917,14 @@ export function TradeReplay({
                 }
               />
               <Stat
-                label="Max unrealized gain"
+                label="Max unrealized gain" shortLabel="Max gain" className="col-span-2 md:col-span-1"
                 value={formatSignedDollars(maxGain?.gain ?? 0, 2)}
                 accent={maxGain && maxGain.gain > 0 ? 1 : 0}
                 // Bars with an unquoted lot can only understate the peak.
                 note={maxGain && !maxGain.complete ? "at least" : undefined}
               />
               <Stat
-                label="Max drawdown"
+                label="Max drawdown" shortLabel="Drawdown" className="col-span-2 md:col-span-1"
                 // A magnitude, shown signed: the worst it got, not a level.
                 value={
                   drawdown === undefined
@@ -959,12 +942,12 @@ export function TradeReplay({
               <Stat
                 label="Exposure"
                 value={`$${Math.round(snapshot.exposure).toLocaleString()}`}
-                className="col-span-2"
+                className="col-span-2 md:col-span-1 lg:col-span-2"
               />
             </div>
 
-            <div className="rounded-2xl bg-elevated px-3 py-2.5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
-              <div className="mb-2 text-meta font-mono text-muted-foreground">
+            <div className="h-20 overflow-y-auto rounded-2xl bg-elevated px-3 py-2 lg:h-auto lg:min-h-0 lg:flex-1 lg:py-2.5">
+              <div className="mb-1 text-meta font-mono text-muted-foreground lg:mb-2">
                 Fills at this moment
               </div>
               <div className="space-y-1">
@@ -1009,10 +992,41 @@ function ToggleChip({
   );
 }
 
-function Stat({
-  label, value, accent, note, pending, className,
+/** A small dropdown in the player's own chip style. */
+function PlayerSelect<T extends string>({
+  label, value, options, onChange,
 }: {
   label: string;
+  value: T;
+  options: { value: T; label: string }[];
+  onChange: (value: T) => void;
+}) {
+  return (
+    <Select value={value} onValueChange={(next) => onChange(next as T)}>
+      <SelectTrigger
+        aria-label={label}
+        title={label}
+        className="h-8 w-auto shrink-0 gap-1 rounded-lg bg-chip px-2.5 py-0 font-mono text-xs"
+      >
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent className="min-w-24">
+        {options.map((o) => (
+          <SelectItem key={o.value} value={o.value} className="font-mono text-xs">
+            {o.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+function Stat({
+  label, shortLabel, value, accent, note, pending, className,
+}: {
+  label: string;
+  /** Used where the tiles are narrow, below the desktop width. */
+  shortLabel?: string;
   value: string;
   accent?: number;
   /** Small qualifier under the value — why it's partial, or missing. */
@@ -1022,11 +1036,22 @@ function Stat({
   className?: string;
 }) {
   return (
-    <div className={cn("rounded-xl bg-elevated px-3 py-2", className)}>
-      <div className="text-[11px] text-muted-foreground">{label}</div>
+    // One line on a phone, label over value from `md`. The note joins the label
+    // there, so a tile never grows and the chart above keeps its height.
+    <div
+      className={cn(
+        "flex min-w-0 items-center justify-between gap-1.5 rounded-xl bg-elevated px-2.5 py-1 md:block md:py-1.5 lg:px-3 lg:py-2",
+        className,
+      )}
+    >
+      <div className="truncate text-[11px] text-muted-foreground" title={label}>
+        <span className="lg:hidden">{shortLabel ?? label}</span>
+        <span className="hidden lg:inline">{label}</span>
+        {note && <span className="text-card-sub lg:hidden"> · {note}</span>}
+      </div>
       <div
         className={cn(
-          "flex h-6 items-center font-mono text-base font-semibold",
+          "flex h-6 shrink-0 items-center font-mono text-xs font-semibold md:text-sm lg:text-base",
           accent === undefined
             ? "text-foreground"
             : accent > 0
@@ -1046,7 +1071,7 @@ function Stat({
         )}
       </div>
       {note && (
-        <div className="text-meta font-mono text-card-sub">{note}</div>
+        <div className="hidden text-meta font-mono text-card-sub lg:block">{note}</div>
       )}
     </div>
   );
