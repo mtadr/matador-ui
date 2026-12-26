@@ -49,7 +49,7 @@ export function UserMenu({ size, side, className, label, onSwitchAccount, accoun
       <DropdownMenuTrigger asChild>
         <button type="button" className={className} aria-label="Account menu">
           <span className="relative block">
-            <Image src={profile} alt="" width={size} height={size} className={cn('rounded-[22%]', label && '-my-0.5')} unoptimized />
+            <Image src={profile} alt="" width={size} height={size} className={cn('rounded-[22%]', label && '-my-0.5')} unoptimized priority />
             {accountColor && <span className="absolute -bottom-0.5 -right-1 h-2 w-2 rounded-full" style={{ background: accountColor }} />}
           </span>
           {label && <span>{label}</span>}

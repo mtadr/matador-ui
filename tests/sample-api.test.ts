@@ -8,7 +8,7 @@ import { briefingTime, dailyBriefing, researchDays } from '@/lib/kit/briefing';
 import { earningsCalendar, economicCalendar, publishedReports, upcomingEvents } from '@/lib/kit/events';
 import { FLOW_CHANNELS, flowFeed } from '@/lib/kit/flow';
 import { LISTINGS, optionLadder, stockPrice } from '@/lib/kit/market';
-import { LIVE, LIVE_SCRIPT, SCRIPT, TRADE_PAGE } from '@/lib/kit/seed';
+import { LIVE, TRADE_PAGE } from '@/lib/kit/seed';
 import { redeemLink, requestLink } from '@/lib/kit/session';
 import { flowSignals, sampleTrades, type FlowSignal } from '@/lib/kit/signals';
 
@@ -108,10 +108,44 @@ test('the "zero trades" day has no trades, and its note says so', () => {
   assert.equal(book.transactions.filter((t) => t['transaction-date'] === note.trade_date).length, 0);
 });
 
-test('the day-by-day story mixes wins and losses', () => {
-  for (const trades of [SCRIPT.flatMap((day) => day.trades), LIVE_SCRIPT.map(([, trade]) => trade)]) {
-    assert.ok(trades.reduce((sum, t) => sum + t.pnl, 0) < 0);
-    assert.ok(trades.filter((t) => t.pnl > 0).length < trades.length / 2);
+/** Wins as a share of wins and losses, by day and by trade, for one month. */
+function winRates(book: Book, month: string) {
+  const net = new Map<string, { day: string; pnl: number }>();
+  for (const r of book.ledger) {
+    if (r.positionId === null || book.positions.some((p) => p.id === r.positionId)) continue;
+    // A trade counts on the day it closes, and the ledger is in time order.
+    net.set(String(r.positionId), { day: todayKey(r.at), pnl: (net.get(String(r.positionId))?.pnl ?? 0) + r.amount });
+  }
+  for (const [id, { day }] of net) if (!day.startsWith(month)) net.delete(id);
+  const days = new Map<string, number>();
+  for (const { day, pnl } of net.values()) days.set(day, (days.get(day) ?? 0) + pnl);
+  const rate = (all: number[]) => all.filter((n) => n > 0.001).length / all.filter((n) => Math.abs(n) > 0.001).length;
+  return { byDay: rate([...days.values()]), byTrade: rate([...net.values()].map((r) => r.pnl)) };
+}
+
+test('last month wins 65 to 80% and every other month 45 to 65%, by day and by trade', () => {
+  for (const at of ['2026-12-26', '2027-01-20', '2027-04-30', '2027-08-31']) {
+    const book = new Book(etTime(at, '20:30'));
+    let month = at.slice(0, 7);
+    for (let back = 0; back <= 6; back++) {
+      const [low, high] = back === 1 ? [0.65, 0.8] : [0.45, 0.65];
+      for (const [by, rate] of Object.entries(winRates(book, month))) assert.ok(rate >= low && rate <= high, `${at}, ${month}, ${by}: ${rate}`);
+      month = addDays(`${month}-01`, -1).slice(0, 7);
+    }
+  }
+});
+
+test('the total stays between $35k and $150k at every close', () => {
+  for (const at of ['2026-12-26', '2027-02-16', '2027-08-31']) {
+    const now = etTime(at, '12:00');
+    const book = new Book(now);
+    const start = todayKey(book.ledger[0].at);
+    for (const day of tradingDaysBefore(at, 160).filter((d) => d >= start)) {
+      const values = book.accounts.map((a) => ({ kind: a.kind, value: book.equity(a.number, etTime(day, '16:05')) }));
+      const live = values.filter((v) => v.kind === 'live').reduce((sum, v) => sum + v.value, 0);
+      const all = values.reduce((sum, v) => sum + v.value, 0);
+      assert.ok(live >= 35_000 && all <= 150_000, `${day}: live ${live}, all ${all}`);
+    }
   }
 });
 
@@ -269,12 +303,26 @@ test('last month is a big winner, live and paper, on any date', () => {
   for (const at of ['2026-12-25', '2027-01-04', '2027-02-16', '2027-08-31']) {
     const book = new Book(etTime(at, '12:00'));
     const month = addDays(`${at.slice(0, 7)}-01`, -1).slice(0, 7);
-    for (const [account, start] of [[MAIN, 25_000], [LIVE, 12_000]] as const) {
+    for (const [account, least] of [[MAIN, 10_000], [LIVE, 5_000]] as const) {
       const rows = book.ledger.filter((r) => r.account === account && r.type !== 'deposit' && todayKey(r.at).startsWith(month));
       const made = rows.reduce((sum, r) => sum + r.amount, 0);
-      assert.ok(made > start * 0.4, `${at} ${account}: ${made}`);
+      assert.ok(made > least, `${at} ${account}: ${made}`);
       assert.ok(book.ledger.filter((r) => r.account === account).every((r) => r.balance > 0));
     }
+  }
+});
+
+test('there are six full months of trades and notes before this month, on any date', () => {
+  for (const at of ['2026-12-26', '2027-01-04', '2027-08-31']) {
+    const book = new Book(etTime(at, '12:00'));
+    let month = at.slice(0, 7);
+    for (let i = 0; i < 6; i++) {
+      month = addDays(`${month}-01`, -1).slice(0, 7);
+      const days = new Set(book.transactions.filter((t) => t['transaction-date'].startsWith(month)).map((t) => t['transaction-date']));
+      assert.ok(days.size >= 12, `${at}: ${month} has ${days.size} days with trades`);
+      assert.ok(book.notes.some((n) => n.trade_date.startsWith(month)), `${at}: ${month} has no note`);
+    }
+    assert.ok(book.ledger.every((r) => r.balance > 0));
   }
 });
 

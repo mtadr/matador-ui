@@ -37,19 +37,26 @@ chat's channel. The rest resets when you reload.
 
 ## The start
 
-- Three paper accounts: Main ($25,000), Dev ($10,000) and Spreads ($15,000).
-- One made-up live account ($12,000). It is view only: no order, deposit or close
+- Six paper accounts: Main ($25,000), Dev ($10,000), Spreads ($15,000), Starter
+  ($1,000), Growth ($3,500) and Swing ($5,000).
+- One made-up live account ($40,000). It is view only: no order, deposit or close
   goes through. Live and paper money are never added together.
-- Thirty scripted trading days, counted back from today. Wins and losses are
-  mixed, and those trades lose a little in total.
+- Trades and notes for the six full months before this one (`HISTORY_MONTHS`).
+- Thirty scripted trading days, counted back from today (`SCRIPT`). A day with a
+  note keeps its results.
+- Every other trade is a coin flip. Last month lands at 65 to 80% wins and every
+  other month at 45 to 65%, by day and by trade (`WIN_RATE`). A month that has only
+  just begun can miss it.
+- The live account and all accounts together stay between $35,000 and $150,000.
 - The last full calendar month is a big winner in Main and Live (`BIG_MONTH` in
-  `seed.ts`). It moves with the calendar: in December it is November. About one
-  trade in five still loses. Set it to `[]` to leave it out.
+  `seed.ts`). It moves with the calendar: in December it is November. Its
+  wins are bigger than its losses. Set it to `[]` to leave it out.
 - One trade of each kind on the last 12 trading days without a note: shares, a
   call, a put and a spread (`MIXED_DAYS` in `book.ts`). The call always closes at
   the market close, two minutes before the bell. They trade at the sample prices,
   so some win and some lose.
-- Nine journal notes. The trades on those days match the notes.
+- Nine journal notes on the recent days, and the trades match them. Older months
+  have general ones (`OLDER_NOTES`).
 - Five open paper trades and one order that waits for its price. Live has none, so
   Portfolio opens on its empty panels. Set `START_WITH_OPEN_TRADES` in `seed.ts` to
   `'all'` for two live ones as well, or to `'none'`.

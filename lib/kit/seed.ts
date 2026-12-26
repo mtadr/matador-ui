@@ -24,8 +24,14 @@ export const ACCOUNTS: Account[] = [
   { number: MAIN, kind: 'paper', nickname: 'Main', startingBalance: 25_000, horizon: 'swing', description: 'Sample account for single-leg trades.', showOnDashboard: true, isDefault: true },
   { number: DEV, kind: 'paper', nickname: 'Dev', startingBalance: 10_000, horizon: 'intraday', description: 'Sample account for trying new ideas.', showOnDashboard: true, isDefault: false },
   { number: SPREADS, kind: 'paper', nickname: 'Spreads', startingBalance: 15_000, horizon: 'swing', description: 'Sample account for vertical spreads.', showOnDashboard: true, isDefault: false },
-  { number: LIVE, kind: 'live', nickname: 'Live', startingBalance: 12_000, horizon: 'swing', description: 'Sample account that shows the Live view.', showOnDashboard: true, isDefault: false },
+  { number: 'PAPER-DEMO-04', kind: 'paper', nickname: 'Starter', startingBalance: 1_000, horizon: 'intraday', description: 'Sample account for a small start.', showOnDashboard: true, isDefault: false },
+  { number: 'PAPER-DEMO-05', kind: 'paper', nickname: 'Growth', startingBalance: 3_500, horizon: 'swing', description: 'Sample account one step up.', showOnDashboard: true, isDefault: false },
+  { number: 'PAPER-DEMO-06', kind: 'paper', nickname: 'Swing', startingBalance: 5_000, horizon: 'swing', description: 'Sample account for longer trades.', showOnDashboard: true, isDefault: false },
+  { number: LIVE, kind: 'live', nickname: 'Live', startingBalance: 40_000, horizon: 'swing', description: 'Sample account that shows the Live view.', showOnDashboard: true, isDefault: false },
 ];
+
+/** The accounts that only take one small trade now and then. */
+export const SMALL_ACCOUNTS = ACCOUNTS.filter((a) => a.startingBalance <= 5_000);
 
 /** One closed trade: when it opened and closed (New York time), what it traded and what it made or lost. */
 export interface ScriptedTrade {
@@ -82,8 +88,8 @@ const OVERTRADING: Row[] = [
 ];
 
 /**
- * The last thirty trading days, oldest first. Wins and losses are mixed, and
- * the total lands close to zero. BIG_MONTH adds to it.
+ * The last thirty trading days, oldest first. A day with a note keeps these
+ * results. On the other days only the size counts: a coin flip picks win or lose.
  */
 export const SCRIPT: ScriptedDay[] = [
   day([['09:46', '10:31', 'SPY', 'C', 2, 112], ['11:15', '12:02', 'AAPL', 'P', 1, -74]]),
@@ -120,7 +126,7 @@ export const SCRIPT: ScriptedDay[] = [
 
 /**
  * The live account's closed trades, by day in SCRIPT (0 is the oldest). They
- * lose a little too, and stay off the days whose notes count the trades.
+ * stay off the days whose notes count the trades. Coin flips pick the results.
  */
 export const LIVE_SCRIPT: Array<[dayIndex: number, trade: ScriptedTrade]> = ([
   [0, ['10:12', '10:58', 'QQQ', 'C', 1, 61, LIVE]], [1, ['10:20', '11:06', 'AAPL', 'C', 1, -58, LIVE]],
@@ -139,7 +145,7 @@ export const LIVE_SCRIPT: Array<[dayIndex: number, trade: ScriptedTrade]> = ([
  * do not present it as a result. Set this to [] for a history without it.
  */
 export const BIG_MONTH = [
-  { account: MAIN, tradesPerDay: 3, dollarsPerTrade: 1_300 },
+  { account: MAIN, tradesPerDay: 3, dollarsPerTrade: 900 },
   { account: LIVE, tradesPerDay: 2, dollarsPerTrade: 1_000 },
 ];
 
@@ -149,6 +155,28 @@ export const BIG_MONTH = [
  */
 export type OpenTrades = 'none' | 'paper' | 'all';
 export const START_WITH_OPEN_TRADES: OpenTrades = 'paper';
+
+/**
+ * The share of winning days, and of winning trades, that every month lands in.
+ * Each trade is a coin flip inside it. A month that has only just begun can miss it.
+ */
+export const WIN_RATE = {
+  lastMonth: [0.65, 0.8],
+  otherMonths: [0.45, 0.65],
+} as const;
+
+/** How many full calendar months of trades there are before this one. */
+export const HISTORY_MONTHS = 6;
+
+/** Journal notes for the older months, used in turn. They fit any day with trades. */
+export const OLDER_NOTES: ScriptedNote[] = [
+  { text: 'Wrote the plan before the open and stuck to it. The result matters less than that.', impact: 2, color: 'emerald-400' },
+  { text: 'Chased the first move and paid for it with a bad fill. Wait for the pullback.', impact: 3, color: 'orange-400' },
+  { text: 'Spreads were wide all morning. Limit orders at the mid, or no trade.', impact: 2, color: 'sky-400' },
+  { text: 'Checked my phone more than the chart today. Set the stop, set the target, walk away.', impact: 1, color: 'violet-400' },
+  { text: 'Slept badly and it showed. Half size on days like this.', impact: 3, color: 'amber-400' },
+  { text: 'Good read on the open. Next time write down why I got in, not only where.', impact: 2, color: 'teal-400' },
+];
 
 /** What the Trade page shows before anyone searches. */
 export const TRADE_PAGE = { symbol: 'SPY', recents: ['SPY', 'QQQ', 'NVDA', 'AAPL', 'TSLA', 'AMD'] };

@@ -8,7 +8,7 @@ import { comboBook } from '@/lib/kit/combo';
 import {
   contractSymbol, expirations, listingOf, nearestStrike, optionQuote, parseContract, stockPrice, type Contract, type OptionKind,
 } from '@/lib/kit/market';
-import { ACCOUNTS, BIG_MONTH, CHANNELS, CLOSED_SPREADS, DEV, HALF_DAY, LIVE, LIVE_SCRIPT, MAIN, SCRIPT, SPREADS, START_WITH_OPEN_TRADES, STRATEGIES, WEEK_REVIEW, type Account, type OpenTrades, type ScriptedNote, type ScriptedTrade } from '@/lib/kit/seed';
+import { ACCOUNTS, BIG_MONTH, CHANNELS, CLOSED_SPREADS, DEV, HALF_DAY, HISTORY_MONTHS, LIVE, LIVE_SCRIPT, MAIN, OLDER_NOTES, SCRIPT, SMALL_ACCOUNTS, SPREADS, START_WITH_OPEN_TRADES, STRATEGIES, WEEK_REVIEW, WIN_RATE, type Account, type OpenTrades, type ScriptedNote, type ScriptedTrade } from '@/lib/kit/seed';
 import { hash01, seedOf } from '@/lib/kit/random';
 import { RULES } from '@/lib/kit/rules';
 import { ARCHIVED } from '@/lib/kit/archived-signals';
@@ -148,16 +148,25 @@ export class Book {
   private lastId = 1000;
   /** The legs behind each name in the transaction list, so a past trade can be priced again. */
   private traded = new Map<string, Leg[]>();
+  /** What each past trade made, and the past trades that still wait for a coin flip. Only used to build the history. */
+  private results: Result[] = [];
+  private flips: Flip[] = [];
 
   constructor(now = Date.now(), openTrades: OpenTrades = START_WITH_OPEN_TRADES) {
     const days = tradingDaysBefore(todayKey(now), SCRIPT.length);
     const lastMonth = lastFullMonth(todayKey(now));
-    const start = [days[0], lastMonth[0]].sort()[0];
+    const recent = [days[0], lastMonth[0]].sort()[0];
+    const older = olderDays(todayKey(now), recent);
+    const start = older[0] ?? recent;
     this.accounts.forEach((a) => this.post(a.number, 'deposit', a.startingBalance, 'Starting balance', etTime(start, '09:00')));
+    this.seedOlderMonths(older);
     this.seedHistory(days);
     // The days with a note keep only the trades the note is about.
     this.seedBigMonth(lastMonth.filter((d) => !SCRIPT[days.indexOf(d)]?.note));
     this.seedMixedDays(days.filter((_, i) => !SCRIPT[i].note).slice(-MIXED_DAYS));
+    this.seedSmallAccounts([...older, ...days.filter((_, i) => !SCRIPT[i].note)]);
+    this.flipCoins(lastMonth[0].slice(0, 7));
+    this.sortTrades();
     if (openTrades !== 'none') {
       this.seedOpenPositions(days, now, openTrades === 'all');
       this.seedRestingOrder(now);
@@ -370,10 +379,11 @@ export class Book {
 
   private seedHistory(days: string[]): void {
     SCRIPT.forEach((script, i) => {
-      script.trades.forEach((t) => this.replay(days[i], t));
+      // A day with a note keeps the results the note is about.
+      script.trades.forEach((t) => (script.note ? this.replay(days[i], t) : this.flipReplay(days[i], t)));
       if (script.note) this.addNote(days[i], script.note);
     });
-    for (const [i, trade] of LIVE_SCRIPT) this.replay(days[i], trade);
+    for (const [i, trade] of LIVE_SCRIPT) this.flipReplay(days[i], trade);
     const free = days.filter((_, i) => !SCRIPT[i].note);
     const friday = [...free].reverse().find((d) => weekday(d) === 5) ?? free[free.length - 1];
     this.addNote(friday, WEEK_REVIEW);
@@ -386,7 +396,84 @@ export class Book {
     }
   }
 
-  /** Mostly winning trades on every day given. The same day always gets the same trades. */
+  /** A few modest trades a day for the months before the scripted ones. The same day always gets the same trades. */
+  private seedOlderMonths(days: string[]): void {
+    let sinceNote = 0;
+    let notes = 0;
+    days.forEach((day) => {
+      const seed = seedOf(`older ${day}`);
+      const roll = (n: number, i = 0) => hash01(seed + n, i);
+      const trades = Math.floor(roll(1) * 4);
+      for (let i = 0; i < trades; i++) this.flipReplay(day, olderTrade(roll, i, i === 2 ? DEV : MAIN));
+      if (roll(2) < 0.4) this.flipReplay(day, { ...olderTrade(roll, 5, LIVE), quantity: 1 });
+      if (roll(3) < 0.2) {
+        const openAt = etTime(day, '10:05');
+        const [kind, effect] = MIXED_SPREADS[Math.floor(roll(4) * MIXED_SPREADS.length)];
+        this.closedAtMarket(SPREADS, verticalLegs(roll(5) < 0.5 ? 'SPY' : 'QQQ', kind, effect, 5, openAt, 21), openAt, etTime(day, '12:20'));
+      }
+      sinceNote += 1;
+      if (getMarketHoliday(day)?.type === 'early-close') this.addNote(day, HALF_DAY);
+      else if (trades > 0 && sinceNote >= 6) {
+        this.addNote(day, OLDER_NOTES[notes % OLDER_NOTES.length]);
+        notes += 1;
+        sinceNote = 0;
+      }
+    });
+  }
+
+  /** Now and then one contract in each small account, sized to what it holds. */
+  private seedSmallAccounts(days: string[]): void {
+    for (const { number, startingBalance } of SMALL_ACCOUNTS) {
+      for (const day of days) {
+        const seed = seedOf(`${number} ${day}`);
+        if (hash01(seed, 0) >= 0.3) continue;
+        const pnl = Math.round(startingBalance * (0.008 + hash01(seed, 1) * 0.02));
+        this.flipReplay(day, { ...olderTrade((n, i) => hash01(seed + n, i), 1, number), symbol: 'AMD', quantity: 1, pnl });
+      }
+    }
+  }
+
+  /** A trade whose size is set and whose result is a coin flip. */
+  private flipReplay(day: string, t: ScriptedTrade): void {
+    const size = Math.abs(t.pnl);
+    this.flips.push({ day, account: t.account, symbol: t.symbol, win: size, loss: size, place: (pnl) => this.replay(day, { ...t, pnl }) });
+  }
+
+  /**
+   * Flips a coin for every trade that waits for one. Each month tries many
+   * sets of flips and keeps the first that lands in its WIN_RATE, counted by
+   * day (as the dashboard does) and by trade. The trades that already have a
+   * result count too. The same month always gets the same flips.
+   */
+  private flipCoins(bigMonth: string): void {
+    const monthOf = (r: { day: string }) => r.day.slice(0, 7);
+    const flips = this.flips;
+    this.flips = [];
+    for (const month of new Set(flips.map(monthOf))) {
+      const mine = flips.filter((f) => monthOf(f) === month);
+      const fixed = this.results.filter((r) => monthOf(r) === month);
+      const [low, high] = month === bigMonth ? WIN_RATE.lastMonth : WIN_RATE.otherMonths;
+      const days = [...new Set([...fixed, ...mine].map((r) => r.day))];
+      const dayOf = mine.map((f) => days.indexOf(f.day));
+      const fixedPnls = fixed.map((r) => r.pnl);
+      const fixedTotals = days.map((d) => fixed.reduce((sum, r) => (r.day === d ? sum + r.pnl : sum), 0));
+      const middle = (low + high) / 2;
+      let best: { miss: number; pnls: number[] } | null = null;
+      for (let set = 0; set < 600 && best?.miss !== 0; set++) {
+        const seed = seedOf(`flips ${month} ${set}`);
+        // A coin that leans a little makes up for trades that already have a result.
+        const odds = middle + ((set % 5) - 2) * 0.05;
+        const pnls = mine.map((f, i) => (hash01(seed, i) < odds ? f.win : -f.loss));
+        const totals = [...fixedTotals];
+        pnls.forEach((pnl, i) => { totals[dayOf[i]] += pnl; });
+        const miss = missOf(totals, [...fixedPnls, ...pnls], low, high);
+        if (!best || miss < best.miss) best = { miss, pnls };
+      }
+      mine.forEach((f, i) => f.place(best!.pnls[i]));
+    }
+  }
+
+  /** Larger trades on every day given, with wins that are bigger than the losses. */
   private seedBigMonth(days: string[]): void {
     for (const day of days) {
       BIG_MONTH.forEach(({ account, tradesPerDay, dollarsPerTrade }, a) => {
@@ -398,8 +485,12 @@ export class Book {
           const legs = [shortDated(symbol, roll(2) < 0.6 ? 'call' : 'put', openAt)];
           const price = priceOf(legs, openAt).ask;
           const quantity = Math.max(1, Math.round(dollarsPerTrade / (price * 100)));
-          const gain = roll(3) < 0.8 ? 0.22 + roll(4) * 0.5 : -0.12 - roll(4) * 0.18;
-          this.closedTrade(account, legs, quantity, price * quantity * 100 * gain, openAt, openAt + (21 + Math.floor(roll(5) * 34)) * MINUTE);
+          const cost = price * quantity * 100;
+          const closeAt = openAt + (21 + Math.floor(roll(5) * 34)) * MINUTE;
+          this.flips.push({
+            day, account, symbol, win: cost * (0.22 + roll(4) * 0.5), loss: cost * (0.12 + roll(4) * 0.18),
+            place: (pnl) => this.closedTrade(account, legs, quantity, pnl, openAt, closeAt),
+          });
         }
       });
     }
@@ -413,7 +504,10 @@ export class Book {
    */
   private seedMixedDays(days: string[]): void {
     days.forEach((day, i) => {
-      const taken = new Set(this.transactions.filter((t) => t['transaction-date'] === day).map((t) => t['underlying-symbol']));
+      const taken = new Set([
+        ...this.transactions.filter((t) => t['transaction-date'] === day).map((t) => t['underlying-symbol']),
+        ...this.flips.filter((f) => f.day === day).map((f) => f.symbol),
+      ]);
       const unused = BIG_MONTH_SYMBOLS.filter((s) => !taken.has(s));
       const from = unused.length >= 3 ? unused : BIG_MONTH_SYMBOLS;
       const symbol = (n: number) => from[(i + n) % from.length];
@@ -437,6 +531,7 @@ export class Book {
 
   private closedShares(account: string, symbol: string, quantity: number, openAt: number, closeAt: number): void {
     const positionId = this.nextId();
+    this.results.push({ day: todayKey(closeAt), account, pnl: cents((stockPrice(symbol, closeAt) - stockPrice(symbol, openAt)) * quantity) });
     for (const [action, at] of [['Buy to Open', openAt], ['Sell to Close', closeAt]] as const) {
       const opens = action === 'Buy to Open';
       const price = cents(stockPrice(symbol, at));
@@ -472,7 +567,9 @@ export class Book {
     const step = cents(pnl / quantity / 100) * (credit ? -1 : 1);
     const p: Position = { id: this.nextId(), account, legs, quantity, stop: null, target: null, openedAt: openAt, openPrice, legPrices: [] };
     this.record(p, openPrice, openAt, 'open');
-    this.record(p, Math.max(0.01, cents(openPrice + step)), closeAt, 'close');
+    const closePrice = Math.max(0.01, cents(openPrice + step));
+    this.results.push({ day: todayKey(closeAt), account, pnl: profitOf(p, closePrice) });
+    this.record(p, closePrice, closeAt, 'close');
   }
 
   private seedOpenPositions(days: string[], now: number, live: boolean): void {
@@ -510,6 +607,13 @@ export class Book {
     };
     this.notes.push(row);
     return row;
+  }
+
+  /** Oldest close first, since screens read the latest trade from the end. A trade's open stays right before its close. */
+  private sortTrades(): void {
+    const rows = this.transactions;
+    const trades = rows.flatMap((row, i) => (i % 2 === 0 ? [[row, rows[i + 1]]] : []));
+    this.transactions = trades.sort((a, b) => a[1]['executed-at'].localeCompare(b[1]['executed-at'])).flat();
   }
 
   /** History was written out of order; put it in time order and restate the running balances. */
@@ -550,6 +654,59 @@ const MIXED_DAYS = 12;
 const MIXED_SPREADS = [['call', 'debit'], ['put', 'credit'], ['put', 'debit'], ['call', 'credit']] as const;
 
 const BIG_MONTH_SYMBOLS = ['SPY', 'NVDA', 'QQQ', 'AAPL', 'TSLA', 'AMD', 'META', 'MSFT'];
+
+interface Result {
+  day: string;
+  account: string;
+  pnl: number;
+}
+
+interface Flip {
+  day: string;
+  account: string;
+  symbol: string;
+  /** Dollars made when the coin says win, and dollars lost when it does not. */
+  win: number;
+  loss: number;
+  place: (pnl: number) => void;
+}
+
+/** How far a month's results are from the wanted win rates, by day and by trade; 0 when both are inside. */
+function missOf(byDay: number[], byTrade: number[], low: number, high: number): number {
+  const miss = (numbers: number[]) => {
+    let up = 0;
+    let down = 0;
+    for (const n of numbers) {
+      if (n > 0) up += 1;
+      if (n < 0) down += 1;
+    }
+    const rate = up / Math.max(1, up + down);
+    return Math.max(0, low - rate, rate - high);
+  };
+  return miss(byDay) * 2 + miss(byTrade);
+}
+
+/** One day trade that closes before 1:00, so it fits a half day too. */
+function olderTrade(roll: (n: number, i: number) => number, i: number, account: string): ScriptedTrade {
+  const clock = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+  const open = 9 * 60 + 42 + (i % 3) * 52 + Math.floor(roll(10, i) * 14);
+  return {
+    open: clock(open),
+    close: clock(open + 18 + Math.floor(roll(11, i) * 30)),
+    symbol: BIG_MONTH_SYMBOLS[(Math.floor(roll(12, 0) * 8) + i * 3) % BIG_MONTH_SYMBOLS.length],
+    kind: roll(14, i) < 0.55 ? 'call' : 'put',
+    quantity: 1 + Math.floor(roll(15, i) * 2),
+    pnl: 35 + Math.floor(roll(13, i) * 120),
+    account,
+  };
+}
+
+/** The trading days from HISTORY_MONTHS full months back until `recent`, oldest first. */
+function olderDays(today: string, recent: string): string[] {
+  let first = `${today.slice(0, 7)}-01`;
+  for (let i = 0; i < HISTORY_MONTHS; i++) first = `${addDays(first, -1).slice(0, 7)}-01`;
+  return tradingDaysBefore(recent, HISTORY_MONTHS * 23).filter((d) => d >= first);
+}
 
 /** The trading days of the calendar month before `day`'s. */
 function lastFullMonth(day: string): string[] {

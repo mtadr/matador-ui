@@ -1446,6 +1446,8 @@ export function UnifiedDashboard({ transactions, liquidity, transactionMode, onT
                     : 'Market closed'
                   : null;
 
+                const isClosedDay = dayHoliday?.type === 'closed' && !day.hasData;
+
                 return (
                   <div
                     key={index}
@@ -1473,7 +1475,7 @@ export function UnifiedDashboard({ transactions, liquidity, transactionMode, onT
                       <div className="flex items-start justify-between">
                         <span className="flex items-center gap-0.5 sm:gap-1">
                           <JournalDot color={journalDays[format(day.date, 'yyyy-MM-dd')]} />
-                          {dayHoliday && (
+                          {dayHoliday && !isClosedDay && (
                             <span className="text-[10px] leading-none sm:text-sm sm:leading-none" role="img" aria-label={`${dayHoliday.name}, ${holidayStatus}`}>🏖️</span>
                           )}
                         </span>
@@ -1489,14 +1491,17 @@ export function UnifiedDashboard({ transactions, liquidity, transactionMode, onT
                         )}
                       </div>
 
-                      {/* The holiday's name, on days without chips */}
+                      {/* The holiday's name, on days without chips. A full closure has a bigger icon, sized to the cell. */}
                       {dayHoliday && !day.hasData && (
-                        <div className="flex flex-1 flex-col items-center justify-center gap-0.5 text-center text-micro leading-tight" aria-hidden="true">
-                          {!isMobile && (
-                            <span className="line-clamp-2 max-w-full font-semibold text-muted-foreground">{dayHoliday.name}</span>
+                        <div className="flex flex-1 flex-col items-center justify-center gap-0.5 text-center text-micro leading-tight">
+                          {isClosedDay && (
+                            <span className="text-xl leading-none @min-[100px]:text-3xl @min-[100px]:leading-none" role="img" aria-label={`${dayHoliday.name}, ${holidayStatus}`}>🏖️</span>
                           )}
-                          <span className="max-w-full truncate font-medium text-card-sub">
-                            {dayHoliday.type === 'early-close' ? `${isMobile ? '' : 'Closes '}${(dayHoliday.closeTime ?? '').replace(':00', '').replace(' ET', '')}` : 'Closed'}
+                          {!isMobile && (
+                            <span className="line-clamp-2 max-w-full font-semibold text-muted-foreground" aria-hidden="true">{dayHoliday.name}</span>
+                          )}
+                          <span className={`max-w-full truncate font-medium text-card-sub ${isClosedDay ? 'sm:hidden sm:@min-[100px]:block' : ''}`} aria-hidden="true">
+                            {isClosedDay ? 'Closed' : `${isMobile ? '' : 'Closes '}${(dayHoliday.closeTime ?? '').replace(':00', '').replace(' ET', '')}`}
                           </span>
                         </div>
                       )}

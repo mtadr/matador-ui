@@ -141,9 +141,8 @@ const expirationsByDay = new Map<string, Array<{ date: string; dte: number }>>()
 
 function expirationsFrom(today: string): Array<{ date: string; dte: number }> {
   const out: Array<{ date: string; dte: number }> = [];
-  for (let n = 1; n <= 200; n++) {
+  for (let n = (5 - weekday(today) + 7) % 7 || 7; n <= 200; n += 7) {
     const friday = addDays(today, n);
-    if (weekday(friday) !== 5) continue;
     const dayOfMonth = Number(friday.slice(8));
     if (n > 56 && (dayOfMonth < 15 || dayOfMonth > 21)) continue;
     const date = isTradingDay(friday) ? friday : addDays(friday, -1);

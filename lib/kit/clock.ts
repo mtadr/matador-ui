@@ -9,9 +9,16 @@ export const DAY = 86_400_000;
 /** Days are plain `YYYY-MM-DD` keys in New York time. */
 export const todayKey = (now = Date.now()): string => etDateKey(now);
 
+const noons = new Map<string, number>();
+
 /** The moment a New York clock reads `time` on `day`. */
 export function etTime(day: string, time: string): number {
-  return fromZonedTime(`${day}T${time.length === 5 ? `${time}:00` : time}`, ET).getTime();
+  // The clocks change at 2:00 in the morning. After that, one lookup serves the whole day.
+  if (time < '03:00') return fromZonedTime(`${day}T${time.length === 5 ? `${time}:00` : time}`, ET).getTime();
+  let noon = noons.get(day);
+  if (noon === undefined) noons.set(day, (noon = fromZonedTime(`${day}T12:00:00`, ET).getTime()));
+  const [hours, minutes, seconds = 0] = time.split(':').map(Number);
+  return noon + ((hours - 12) * 60 + minutes) * MINUTE + seconds * 1000;
 }
 
 export function addDays(day: string, n: number): string {
@@ -20,9 +27,15 @@ export function addDays(day: string, n: number): string {
 
 export const weekday = (day: string): number => new Date(`${day}T12:00:00Z`).getUTCDay();
 
+const tradingDays = new Map<string, boolean>();
+
 export function isTradingDay(day: string): boolean {
-  const wd = weekday(day);
-  return wd !== 0 && wd !== 6 && !isMarketClosed(day);
+  let open = tradingDays.get(day);
+  if (open === undefined) {
+    const wd = weekday(day);
+    tradingDays.set(day, (open = wd !== 0 && wd !== 6 && !isMarketClosed(day)));
+  }
+  return open;
 }
 
 /** The last `count` trading days before `day`, oldest first. */
