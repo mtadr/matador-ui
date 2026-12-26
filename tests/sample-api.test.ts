@@ -1,3 +1,4 @@
+import { CHECK_RECIPES, CHECK_TEMPLATES, WATCHDOG_RECIPES, WATCHDOG_TEMPLATES, checkRecipeTemplates, watchdogRecipeTemplates } from '@/lib/kit/rule-templates';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { answer } from '@/lib/kit/api';
@@ -386,6 +387,25 @@ test('the Automation page can add, switch and delete', async () => {
     await call(book, 'DELETE', `rules/${mine.id}`);
     assert.equal((await call(book, 'GET', `rules/${area}`)).body.rules.length, before.rules.length);
   }
+});
+
+test('every rule template can be applied, and every pack is complete', async () => {
+  const sets = [
+    { area: 'watchdog', templates: WATCHDOG_TEMPLATES, recipes: WATCHDOG_RECIPES, members: watchdogRecipeTemplates },
+    { area: 'checks', templates: CHECK_TEMPLATES, recipes: CHECK_RECIPES, members: checkRecipeTemplates },
+  ];
+  const book = new Book();
+  for (const { area, templates, recipes, members } of sets) {
+    assert.equal(new Set(templates.map((t) => t.name)).size, templates.length);
+    for (const { kind, name, value } of templates) {
+      const made = await call(book, 'POST', `rules/${area}`, { kind, name, value, mode: 'live', accounts: [MAIN], blocks: true, advice: 'skip' });
+      assert.equal(made.status, 200, name);
+      const row = (await call(book, 'GET', `rules/${area}`)).body.rules.at(-1);
+      assert.deepEqual([row.name, row.mode, row.scope, row.blocks], [name, 'live', MAIN, true]);
+    }
+    for (const r of recipes) assert.equal(members(r).length, r.templateIds.length, r.label);
+  }
+  assert.notEqual((await call(book, 'POST', 'rules/watchdog', { kind: 'stop', name: 'Bad', value: 5, accounts: ['NOPE'] })).status, 200);
 });
 
 test('a channel can be added, edited and given strategies', async () => {

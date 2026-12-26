@@ -116,7 +116,7 @@ export function ChannelsSection() {
         actions={
           <>
             <Button asChild variant="ghost" size="sm">
-              <Link href="/docs">
+              <Link href="/docs#channels">
                 <BookOpen />
                 Docs
               </Link>

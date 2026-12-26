@@ -1,13 +1,18 @@
 'use client';
 
-import { useState } from 'react';
-import { ArrowRight, CalendarX, ChevronDown, Dog, Gauge, Hourglass, Layers, MoveHorizontal, Plus, ShieldCheck, Sunrise, Target, Timer, Trash2, TrendingDown, X, type LucideIcon } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Activity, ArrowDownToLine, ArrowRight, BellRing, CalendarClock, CalendarX, ChevronDown, Copy, Dog, Gauge, Hourglass, Layers, LayoutTemplate, LifeBuoy, MoveHorizontal, Percent, Plus, Scale, ShieldCheck, Sunrise, Sunset, Target, Timer, Trash2, TrendingDown, TrendingUp, Undo2, Wallet, Waves, X, type LucideIcon } from 'lucide-react';
+import { CheckTemplateGallery } from '@/components/check-templates';
 import { AddForm, ChoiceList, FormField } from '@/components/kit/automation/add-form';
+import { DocsButton } from '@/components/kit/automation/docs-button';
 import { MoodGauge } from '@/components/kit/automation/mood-gauge';
 import { useSample } from '@/components/kit/automation/use-sample';
+import { useTemplates, type RuleDraft } from '@/components/kit/automation/use-templates';
 import { EmptyState, ErrorState, GroupLabel, LoadingRows, ModeChip, RowCard, RowSwitch, ScopeChip, SectionHeader, StatusChip, countLabel } from '@/components/strategies/section-ui';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { WatchdogTemplateGallery } from '@/components/watchdog-templates';
+import { ADVICE } from '@/lib/kit/rule-templates';
 import { RULE_KINDS, ruleLine, type RuleArea, type RuleEvent, type RulesView, type SampleRule } from '@/lib/kit/rules';
 import { cn } from '@/lib/utils';
 
@@ -19,6 +24,10 @@ const COPY = {
 const KIND_ICONS: Record<string, LucideIcon> = {
   stop: TrendingDown, target: Target, time: Timer, daily: CalendarX, order: Hourglass,
   spread: MoveHorizontal, opening: Sunrise, trades: Layers, mood: Gauge,
+  alert: BellRing, giveback: Undo2, cap: Layers, size: Scale, trail: Percent, atr: Activity, even: ShieldCheck, missing: LifeBuoy,
+  tighten: ArrowDownToLine, peak: TrendingDown, chandelier: TrendingUp, bell: Sunset,
+  chop: Waves, vix: Activity, event: CalendarClock, same: Copy, cash: Wallet, green: TrendingUp, loss: TrendingDown,
+  high: ArrowDownToLine, range: Sunrise, late: Sunset,
 };
 
 const when = (iso: string) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' });
@@ -49,7 +58,7 @@ function RuleRow({ rule, onToggle, onDelete }: { rule: SampleRule } & RowActions
                 <span className="text-card-sub">When</span>
                 <span className="rounded-[7px] bg-hover px-1.5 py-0.5 font-mono text-xs text-foreground">{ruleLine(rule)}</span>
                 <ArrowRight className="h-3.5 w-3.5 shrink-0 text-card-sub" aria-label="then" />
-                <span className="text-foreground">{rule.blocks ? 'Skip the entry' : 'Say so'}</span>
+                <span className="text-foreground">{rule.blocks ? 'Skip the entry' : rule.advice ? ADVICE[rule.advice].label : 'Say so'}</span>
               </>
             ) : (
               <><ScopeChip>{kind.label}</ScopeChip><span className="font-mono text-xs">{ruleLine(rule)}</span><span aria-hidden="true">·</span><span className="font-mono text-xs">{rule.scope}</span></>
@@ -85,27 +94,34 @@ function History({ label, events }: { label: string; events: RuleEvent[] }) {
   );
 }
 
-function NewRule({ area, onSave, onClose }: { area: RuleArea; onSave: (fields: Record<string, string>) => Promise<boolean>; onClose: () => void }) {
+function NewRule({ area, draft, onSave, onClose }: { area: RuleArea; draft: RuleDraft | null; onSave: (fields: Record<string, string>) => Promise<boolean>; onClose: () => void }) {
   const kinds = RULE_KINDS[area];
-  const [kind, setKind] = useState(Object.keys(kinds)[0]);
+  const [kind, setKind] = useState(draft?.kind ?? Object.keys(kinds)[0]);
+  const form = useRef<HTMLDivElement>(null);
+  // Customize is pressed further down the page: bring the filled form into view.
+  useEffect(() => { if (draft) form.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, [draft]);
   return (
-    <AddForm action="Create rule" note={kinds[kind].about} onSave={onSave} onClose={onClose}>
-      <FormField label="Type" htmlFor="rule-kind">
-        <ChoiceList id="rule-kind" name="kind" value={kind} onChange={setKind} choices={Object.entries(kinds).map(([id, k]) => ({ value: id, label: k.label, hint: k.about, icon: KIND_ICONS[id] }))} />
-      </FormField>
-      <FormField label="Name" htmlFor="rule-name"><Input id="rule-name" name="name" placeholder="e.g. My first rule" /></FormField>
-      <FormField label={`Limit (${kinds[kind].unit})`} htmlFor="rule-value"><Input key={kind} id="rule-value" name="value" type="number" min="1" defaultValue={kinds[kind].start} /></FormField>
-    </AddForm>
+    <div ref={form} className="scroll-mt-4">
+      <AddForm action="Create rule" note={draft ? `${kinds[kind].about} ${draft.covers}` : kinds[kind].about} onSave={onSave} onClose={onClose}>
+        <FormField label="Type" htmlFor="rule-kind">
+          <ChoiceList id="rule-kind" name="kind" value={kind} onChange={setKind} choices={Object.entries(kinds).map(([id, k]) => ({ value: id, label: k.label, hint: k.about, icon: KIND_ICONS[id] }))} />
+        </FormField>
+        <FormField label="Name" htmlFor="rule-name"><Input id="rule-name" name="name" placeholder="e.g. My first rule" defaultValue={draft?.name} /></FormField>
+        <FormField label={`Limit (${kinds[kind].unit})`} htmlFor="rule-value"><Input key={kind} id="rule-value" name="value" type="number" min="0" step="any" defaultValue={kind === draft?.kind ? draft.value : kinds[kind].start} /></FormField>
+      </AddForm>
+    </div>
   );
 }
 
 export function RulesTab({ area }: { area: RuleArea }) {
   const [adding, setAdding] = useState(false);
   const { data, error, load, send } = useSample<RulesView>(`rules/${area}`);
+  const templates = useTemplates(area, data?.rules ?? [], send, () => setAdding(true));
   const { title, description, history, empty, icon: Icon } = COPY[area];
   if (error) return <ErrorState title={`${title} did not load`} message={error} onRetry={load} />;
   if (!data) return <LoadingRows count={4} />;
-  const { rules, mood, history: events } = data;
+  const { rules, mood, history: events, accounts } = data;
+  const closeForm = () => { setAdding(false); templates.clearDraft(); };
   const isLive = (r: SampleRule) => area === 'watchdog' && r.mode !== 'paper';
   const groups = [
     { label: area === 'watchdog' ? 'Live guardrails' : null, rows: rules.filter(isLive) },
@@ -118,13 +134,24 @@ export function RulesTab({ area }: { area: RuleArea }) {
         count={counts(rules)}
         description={description}
         notes={<span>Sample rules. They show the screen and change no trades.</span>}
-        actions={<Button size="sm" variant={adding ? 'secondary' : 'default'} onClick={() => setAdding(!adding)}>{adding ? <X /> : <Plus />}{adding ? 'Cancel' : 'New rule'}</Button>}
+        actions={(
+          <>
+            <Button size="sm" variant={templates.open ? 'secondary' : 'ghost'} onClick={templates.toggle} aria-pressed={templates.open}><LayoutTemplate />Templates</Button>
+            <DocsButton section={area === 'watchdog' ? 'watchdog' : 'entry-checks'} />
+            <Button size="sm" variant={adding ? 'secondary' : 'default'} onClick={() => (adding ? closeForm() : setAdding(true))}>{adding ? <X /> : <Plus />}{adding ? 'Cancel' : 'New rule'}</Button>
+          </>
+        )}
       />
-      {adding && <NewRule area={area} onClose={() => setAdding(false)} onSave={(fields) => send('POST', `rules/${area}`, fields, `${fields.name} is on`)} />}
+      {/* A new draft starts the form again. */}
+      {adding && (
+        <NewRule key={templates.draft?.key} area={area} draft={templates.draft} onClose={closeForm} onSave={(fields) => send('POST', `rules/${area}`, { ...templates.draft?.extra, ...fields }, `${fields.name} is on`)} />
+      )}
+      {templates.open && area === 'watchdog' && <WatchdogTemplateGallery existing={rules} accounts={accounts} busy={templates.busy} {...templates.watchdog} />}
+      {templates.open && area === 'checks' && <CheckTemplateGallery existing={rules} accounts={accounts} busy={templates.busy} {...templates.checks} />}
       {mood && <MoodGauge mood={mood} />}
       <div className="grid gap-6 xl:grid-cols-2 xl:items-start">
         <div className="min-w-0 space-y-5">
-          {groups.length === 0 && <EmptyState icon={<Icon className="h-8 w-8" />} title={empty} body="Press New rule to add one." />}
+          {groups.length === 0 && <EmptyState icon={<Icon className="h-8 w-8" />} title={empty} body="Press New rule, or start from a template." />}
           {groups.map(({ label, rows }) => (
             <section key={label ?? 'rules'} className="space-y-1.5" aria-label={label ?? title}>
               <GroupLabel hint={label ? counts(rows) : undefined}>{label ?? 'Rules'}</GroupLabel>

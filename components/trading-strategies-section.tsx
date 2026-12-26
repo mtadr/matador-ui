@@ -1,12 +1,13 @@
 "use client"
 
 import React, { useState, useEffect, useContext, useCallback } from 'react';
+import Link from 'next/link';
 import { TradingStrategySidebar } from '@/components/trading-strategy-sidebar';
 import { useBodyScrollLock } from '@/components/full-page-view';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { Button } from '@/components/ui/button';
 import { SegmentedToggle } from '@/components/ui/segmented-toggle';
-import { Plus, ChevronLeft } from 'lucide-react';
+import { Plus, BookOpen, ChevronLeft } from 'lucide-react';
 import { toast } from 'sonner';
 import { isAbortError, useAbortableFetch } from '@/hooks/useAbortableFetch';
 import { useStrategyTriggerOptions } from '@/hooks/useStrategyTriggerOptions';
@@ -179,6 +180,12 @@ export function TradingStrategiesSection() {
           description="What to trade when a channel's signal matches — size, contract, exits."
           actions={
             <>
+              <Button asChild size="sm" variant="ghost">
+                <Link href="/docs#strategies">
+                  <BookOpen />
+                  Docs
+                </Link>
+              </Button>
               <Button onClick={handleCreate} size="sm">
                 <Plus />
                 New strategy

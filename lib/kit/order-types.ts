@@ -39,3 +39,9 @@ export interface OrderPreviewWidgetData {
   legs?: PreviewSpreadLeg[];
   spread?: PreviewSpread;
 }
+
+/** Which trades a rule covers. */
+export type WatchdogMode = 'paper' | 'live' | 'both';
+
+/** Every account, or the picked ones. */
+export type AccountScope = 'any' | 'all_members' | string[];

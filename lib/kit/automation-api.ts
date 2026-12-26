@@ -1,5 +1,6 @@
 /** Answers for the Automation page: channels, signals and rules. */
 import { BookError, type Book } from '@/lib/kit/book';
+import { ADVICE, type Advice } from '@/lib/kit/rule-templates';
 import { RULE_KINDS, rulesView, type RuleArea, type SampleRule } from '@/lib/kit/rules';
 import { SIGNAL_RANGES, SIGNAL_STYLES, signalResults, type LegMode, type SignalRange } from '@/lib/kit/signals';
 import { archivedSignals } from '@/lib/kit/archived-signals';
@@ -105,12 +106,24 @@ const areaOf = (raw: string): RuleArea => (raw === 'checks' ? 'checks' : 'watchd
 
 export const listRules = (book: Book, area: string) => ({ success: true, ...rulesView(book, areaOf(area)) });
 
+const MODES = ['paper', 'live', 'both'] as const;
+
+/** The accounts a rule covers, in words. */
+function scopeOf(book: Book, accounts: unknown): string {
+  if (!Array.isArray(accounts)) return 'All accounts';
+  const known = accounts.map((number) => find(book.accounts.find((a) => a.number === number), 'Account').number);
+  if (known.length === 0) throw new BookError('Pick at least one account');
+  return known.length === 1 ? known[0] : `${known.length} accounts`;
+}
+
 export function createRule(book: Book, area: string, body: Body) {
   const kind = String(body.kind);
   const value = Number(body.value);
   if (!RULE_KINDS[areaOf(area)][kind]) throw new BookError('Pick what the rule watches');
   if (!(value > 0)) throw new BookError('Enter a number above 0');
-  const row: SampleRule = { id: book.nextId(), area: areaOf(area), name: nameFrom(body), kind, value, mode: 'paper', scope: 'All accounts', enabled: true, blocks: false };
+  const mode = MODES.find((m) => m === body.mode) ?? 'paper';
+  const advice = String(body.advice) in ADVICE ? (body.advice as Advice) : undefined;
+  const row: SampleRule = { id: book.nextId(), area: areaOf(area), name: nameFrom(body), kind, value, mode, scope: scopeOf(book, body.accounts), enabled: true, blocks: body.blocks === true, advice };
   book.rules.push(row);
   return { success: true };
 }

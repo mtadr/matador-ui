@@ -22,6 +22,7 @@ chat's channel. The rest resets when you reload.
 | `archived-signals.ts` | Retired signals, the reason for each, and archive and restore |
 | `signal-audit.ts` | The steps in a signal's audit log, with made-up names and data |
 | `rules.ts` | The Entry checks and Watchdog rules, their histories and the market mood gauge |
+| `rule-templates.ts` | The ready-made rules and packs behind the Templates button. The numbers are round starting points, not tested ones |
 | `automation-api.ts` | Saves changes to channels, signals and rules |
 | `activity.ts` | The Activity page's rows, and the most money in use on a day |
 | `chat.ts` | The AI chat's scripted answers, and the events a real assistant would send |

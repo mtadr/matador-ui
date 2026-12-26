@@ -5,7 +5,7 @@ import { Card, CardContent } from '@/components/ui/card';
 export const metadata: Metadata = { title: 'Docs · Trading UI kit' };
 
 /** Section names only. Write your own text for each one. */
-const SECTIONS = ['Getting started', 'Dashboard', 'Trade', 'Portfolio', 'Strategies', 'Accounts', 'Questions and answers'];
+const SECTIONS = ['Getting started', 'Dashboard', 'Trade', 'Portfolio', 'Signals', 'Channels', 'Strategies', 'Entry checks', 'Watchdog', 'Accounts', 'Questions and answers'];
 
 const anchor = (title: string) => title.toLowerCase().replaceAll(' ', '-');
 

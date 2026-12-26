@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import { Activity, Archive, ChartNoAxesCombined, MoreHorizontal, Plus, SquareSplitVertical, Undo2, X } from 'lucide-react';
+import { DocsButton } from '@/components/kit/automation/docs-button';
 import { AddForm, ChoiceList, FormField, type Choice } from '@/components/kit/automation/add-form';
 import { ArchivedSignals } from '@/components/kit/automation/archived-signals';
 import { colorOf, dollars, signed, tone } from '@/components/kit/automation/signal-format';
@@ -170,6 +171,7 @@ export function SignalsTab() {
               <SegmentedToggle ariaLabel="Range" options={RANGES} value={range} onChange={setRange} />
               <TransactionModeToggle value={lens} onChange={setLens} />
             </div>
+            <DocsButton section="signals" />
             <Button size="sm" variant={adding ? 'secondary' : 'default'} onClick={() => setAdding(!adding)}>{adding ? <X /> : <Plus />}{adding ? 'Cancel' : 'New signal'}</Button>
           </>
         )}

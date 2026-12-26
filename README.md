@@ -49,6 +49,8 @@ connection is pretend: the kit contacts no broker and never asks for a password.
    one made-up account that you can look at but not trade.
 4. **Automation.** Five tabs: Signals, Channels, Strategies, Entry checks and
    Watchdog. Add, change or switch off the sample ones. The kit only saves them.
+   Entry checks and Watchdog have a Templates button with ready-made rules and
+   packs. Every tab has a Docs button that opens its section.
    They place no trades, and the webhook URLs lead nowhere.
 5. **Accounts.** Add a paper account, or move paper money in and out.
 6. **Flow.** See the day's signals beside its market posts. Click a signal for its
