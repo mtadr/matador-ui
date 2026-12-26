@@ -500,10 +500,10 @@ function HoldingRow({ holding: h, onClose, closing }: { holding: Holding; onClos
               <span className="font-mono font-semibold text-foreground">
                 {parsed.strike}{parsed.optionType.charAt(0)}
               </span>
-              <span className="ml-1 text-card-sub">{h['expiration-date'] ?? parsed.expiration}</span>
+              {!closing && <span className="ml-1 text-card-sub">{h['expiration-date'] ?? parsed.expiration}</span>}
             </span>
           )}
-          {/* Takes the place of the days left, so the row keeps its height. */}
+          {/* "Closing…" takes the place of the date and the days left, so the row never wraps or grows. */}
           {h.dte !== null && !closing && (
             <span
               className={`text-micro font-semibold uppercase tracking-[0.06em] ${h.dte <= 7 ? 'text-destructive' : 'text-muted-foreground'}`}
