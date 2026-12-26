@@ -10,6 +10,7 @@ import {
 import { ACCOUNTS, BIG_MONTH, CHANNELS, CLOSED_SPREADS, DEV, LIVE, LIVE_SCRIPT, MAIN, SCRIPT, SPREADS, START_WITH_OPEN_TRADES, STRATEGIES, WEEK_REVIEW, type Account, type OpenTrades, type ScriptedNote, type ScriptedTrade } from '@/lib/kit/seed';
 import { hash01, seedOf } from '@/lib/kit/random';
 import { RULES } from '@/lib/kit/rules';
+import { ARCHIVED } from '@/lib/kit/archived-signals';
 import { SIGNALS } from '@/lib/kit/signals';
 import { roundToTick } from '@/lib/priceTick';
 import { classifyVertical, type VerticalShape } from '@/lib/spreadMath';
@@ -131,6 +132,7 @@ export class Book {
   strategies: StrategyRow[] = structuredClone(STRATEGIES);
   channels = structuredClone(CHANNELS);
   signals = structuredClone(SIGNALS);
+  archivedSignals = structuredClone(ARCHIVED);
   rules = structuredClone(RULES);
   /** How many of the transactions came with the sample; the rest are the visitor's. */
   readonly historyLength: number;

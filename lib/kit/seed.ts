@@ -175,19 +175,20 @@ const strategy = (id: number, name: string, fields: Partial<StrategyRow>): Strat
   created_at: '2026-01-05T15:00:00Z', updated_at: '2026-01-05T15:00:00Z', ...fields,
 });
 
-const channel = (id: number, code: string, name: string, account_number: string): SampleChannel => (
-  { id, code, name, account_number, is_active: true, allow_live: false, announce: true, keyVersion: 1, created_at: '2026-01-05T15:00:00Z' }
+const channel = (id: number, code: string, name: string, account_number: string, webhook_enabled = true): SampleChannel => (
+  { id, code, name, account_number, is_active: true, allow_live: false, announce: true, webhook_enabled, keyVersion: 1, created_at: '2026-01-05T15:00:00Z' }
 );
 
 export const CHANNELS: SampleChannel[] = [
   channel(1, 'demo-breakout', 'Morning breakout', MAIN),
   channel(2, 'demo-pullback', 'Pullback alerts', DEV),
+  channel(3, 'demo-swing', 'Swing ideas', SPREADS, false),
 ];
 
 export const STRATEGIES: StrategyRow[] = [
   strategy(1, 'SPY morning calls', { channel_match: ['demo-breakout'], direction_filter: 'long', quantity: 2, time_segments: [{ startTime: '09:45', endTime: '11:00', closeAtEnd: false }] }),
   strategy(2, 'QQQ puts, small size', { symbols: ['QQQ'], channel_match: ['demo-breakout'], direction_filter: 'short', stop_loss: 20, take_profit: 40 }),
   strategy(3, 'Tech pullbacks', { symbols: ['NVDA', 'AMD', 'AAPL'], symbol_type: 'multiple', channel_match: ['demo-pullback'], account_number: DEV, delta: 0.5, stop_loss: 30, take_profit: 60, trail: { mode: 'pct', distance: 20 } }),
-  strategy(4, 'SPY call spread, 5 wide', { channel_match: ['demo-breakout'], account_number: SPREADS, structure: 'vertical', spread_width: 5, spread_effect: 'debit', expiration_days: 21, stop_loss: 50, take_profit: 80 }),
+  strategy(4, 'SPY call spread, 5 wide', { channel_match: ['demo-breakout', 'demo-swing'], account_number: SPREADS, structure: 'vertical', spread_width: 5, spread_effect: 'debit', expiration_days: 21, stop_loss: 50, take_profit: 80 }),
   strategy(5, 'TSLA, on pause', { symbols: ['TSLA'], channel_match: ['demo-pullback'], account_number: DEV, active: false, stop_loss: 35, take_profit: 70 }),
 ];

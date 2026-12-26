@@ -1,6 +1,6 @@
 "use client"
 
-import { ArrowRight, Copy, KeyRound, Loader2, ShieldCheck } from "lucide-react"
+import { ArrowRight, Copy, KeyRound, Loader2, ShieldCheck, Unlink } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
   AccountTag,
@@ -108,6 +108,7 @@ export function ChannelRow({
           ))}
           {nothingListens && <StatusChip tone="warn" icon>Nothing listens</StatusChip>}
           {!nothingListens && feed.on.length === 0 && <StatusChip tone="neutral">All strategies off</StatusChip>}
+          {!channel.webhook_enabled && <StatusChip tone="neutral" title="Nothing outside can post to this channel">No webhook URL</StatusChip>}
           {isLegacy && (
             <StatusChip tone="warn" title="No webhook key — anyone with the code can post">No key</StatusChip>
           )}
@@ -115,14 +116,16 @@ export function ChannelRow({
         <FeedLine channel={channel} feed={feed} accountColor={accountColor} />
       </button>
 
-      <div className="flex shrink-0 items-center gap-1">
+      <div className="flex max-w-full flex-wrap items-center gap-1 max-sm:w-full max-sm:justify-between sm:shrink-0">
         <span
           className={cn(
             "inline-flex h-9 items-center gap-2 rounded-[10px] bg-elevated px-3 font-mono text-[12.5px]",
             channel.is_active ? "text-foreground" : "text-card-sub"
           )}
         >
-          {isLegacy ? (
+          {!channel.webhook_enabled ? (
+            <Unlink className="h-3.5 w-3.5 text-card-sub" aria-label="No webhook URL" />
+          ) : isLegacy ? (
             <ShieldCheck className="h-3.5 w-3.5 text-accent-amber" aria-label="No webhook key" />
           ) : (
             <KeyRound className="h-3.5 w-3.5 text-primary" aria-label="Webhook key set" />
@@ -142,16 +145,18 @@ export function ChannelRow({
             Secure
           </Button>
         )}
-        <Button
-          variant="ghost"
-          size="sm"
-          className="h-11"
-          onClick={onCopy}
-          aria-label={`Copy webhook URL for ${channel.name}`}
-        >
-          <Copy />
-          Copy URL
-        </Button>
+        {channel.webhook_enabled && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-11"
+            onClick={onCopy}
+            aria-label={`Copy webhook URL for ${channel.name}`}
+          >
+            <Copy />
+            <span className="max-sm:hidden">Copy URL</span>
+          </Button>
+        )}
         <ChannelAnnounceButton name={channel.name} announce={channel.announce} busy={announcing} onToggle={onAnnounce} />
         <RowSwitch checked={channel.is_active} onCheckedChange={onToggle} disabled={toggling} label={`${channel.name} channel`} />
       </div>

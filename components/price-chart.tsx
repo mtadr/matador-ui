@@ -861,7 +861,7 @@ export const PriceChart = memo(function PriceChart({
               <Settings className="h-3 w-3" />
             </button>
             {settingsOpen && (
-              <div className="absolute right-0 z-20 mt-1 w-44 space-y-1.5 rounded-xl bg-popover p-2.5 shadow-lg shadow-black/40">
+              <div className="absolute right-0 z-20 mt-1 w-44 space-y-1.5 rounded-xl menu-surface p-2.5">
                 <label className="flex cursor-pointer items-center gap-2 text-meta font-mono text-muted-foreground hover:text-foreground">
                   <input
                     type="checkbox"

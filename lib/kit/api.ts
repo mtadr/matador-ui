@@ -11,6 +11,7 @@ import { earningsCalendar, publishedReports } from '@/lib/kit/events';
 import { flowFeed } from '@/lib/kit/flow';
 import { LISTINGS, candles, listingOf, optionHistory, optionLadder, optionQuote, priceLevels, stockPrice } from '@/lib/kit/market';
 import { readSession, redeemLink, requestLink, signOut } from '@/lib/kit/session';
+import { archiveSignal, restoreSignal } from '@/lib/kit/archived-signals';
 import { flowSignals } from '@/lib/kit/signals';
 import { accountsInView, balanceHistory, holdingRow, openRow, orderRow, quoteRow, sum, type Lens } from '@/lib/kit/views';
 import { getAllMarketHolidays } from '@/lib/marketHours';
@@ -374,6 +375,8 @@ const ROUTES: Array<[method: string, path: RegExp, handler: Handler]> = [
   ['GET', /^flow\/signals$/, ({ book, query }) => ({ signals: flowSignals(book, query.get('date')) })],
   ['GET', /^signals$/, ({ book, query }) => listSignals(book, query.get('range'))],
   ['POST', /^signals$/, ({ book, body }) => createSignal(book, body)],
+  ['POST', /^signals\/(\d+)\/archive$/, ({ book, parts }) => archiveSignal(book, Number(parts[0]))],
+  ['POST', /^signals\/(\d+)\/restore$/, ({ book, parts }) => restoreSignal(book, Number(parts[0]))],
   ['PATCH', /^signals\/(\d+)$/, ({ book, body, parts }) => switchSignal(book, Number(parts[0]), body)],
   ['GET', /^rules\/(watchdog|checks)$/, ({ book, parts }) => listRules(book, parts[0])],
   ['POST', /^rules\/(watchdog|checks)$/, ({ book, body, parts }) => createRule(book, parts[0], body)],

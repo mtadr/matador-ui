@@ -1,17 +1,20 @@
 'use client';
 
 import { useEffect, useState, type ReactNode } from 'react';
-import { Activity, Plus, X } from 'lucide-react';
-import { AddForm, FormField, selectClass } from '@/components/kit/automation/add-form';
+import { Activity, Archive, ChartNoAxesCombined, MoreHorizontal, Plus, SquareSplitVertical, Undo2, X } from 'lucide-react';
+import { AddForm, ChoiceList, FormField, type Choice } from '@/components/kit/automation/add-form';
+import { ArchivedSignals } from '@/components/kit/automation/archived-signals';
+import { colorOf, dollars, signed, tone } from '@/components/kit/automation/signal-format';
 import { useSample } from '@/components/kit/automation/use-sample';
 import { AccountTag, EmptyState, ErrorState, LoadingRows, ModeChip, RowCard, RowSwitch, SectionHeader, StatusChip, countLabel } from '@/components/strategies/section-ui';
 import { TransactionModeToggle, type TransactionMode } from '@/components/transaction-mode-toggle';
 import { Button } from '@/components/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { SegmentedToggle, type SegmentedOption } from '@/components/ui/segmented-toggle';
+import type { ArchivedSignalRow } from '@/lib/kit/archived-signals';
 import { SIGNAL_STYLES, type LegMode, type LegResult, type SignalRange, type SignalWithResults } from '@/lib/kit/signals';
 import { cn } from '@/lib/utils';
-import { generateAccountColor } from '@/utils/account-utils';
 import { formatKpiDollars } from '@/utils/format-utils';
 
 const RANGES: Array<SegmentedOption<SignalRange> & { stat: string }> = [
@@ -22,16 +25,17 @@ const RANGES: Array<SegmentedOption<SignalRange> & { stat: string }> = [
   { value: '90d', label: '90D', title: 'Last 90 days', stat: 'P&L · 90D' },
   { value: 'ytd', label: 'YTD', title: 'Year to date', stat: 'P&L · YTD' },
 ];
+const STYLE_COPY: Record<(typeof SIGNAL_STYLES)[number], Pick<Choice, 'hint' | 'icon'>> = {
+  'Range breakout': { hint: 'Price leaves the range it has been in.', icon: SquareSplitVertical },
+  Pullback: { hint: 'A small dip inside a bigger move.', icon: Undo2 },
+  Trend: { hint: 'Price keeps going the same way.', icon: ChartNoAxesCombined },
+};
+const STYLE_CHOICES: Choice[] = SIGNAL_STYLES.map((s) => ({ value: s, label: s, ...STYLE_COPY[s] }));
 const MODES: LegMode[] = ['paper', 'live'];
 const CONFIRM_MS = 6000;
 
-const signed = (n: number, text: string) => `${n < 0 ? '−' : n > 0 ? '+' : ''}${text}`;
-const dollars = (n: number) => signed(n, `$${Math.abs(n).toLocaleString('en-US')}`);
 const roi = (r: LegResult) => (r.deployed ? (r.pnl / r.deployed) * 100 : 0);
-const tone = (n: number) => (n > 0 ? 'text-primary' : n < 0 ? 'text-destructive' : 'text-card-sub');
 const isOn = (s: SignalWithResults) => MODES.some((m) => s.legs[m]?.enabled);
-const accountOrder = ['PAPER-DEMO-01', 'PAPER-DEMO-02', 'PAPER-DEMO-03', 'LIVE-DEMO-01'];
-const colorOf = (account: string) => generateAccountColor(account, Math.max(0, accountOrder.indexOf(account)));
 
 function Stat({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
   return (
@@ -91,13 +95,33 @@ function LegSwitch({ signal, mode, onSwitch }: { signal: SignalWithResults; mode
   );
 }
 
-function SignalCard({ signal, lens, stat, onSwitch }: { signal: SignalWithResults; lens: TransactionMode; stat: string; onSwitch: (mode: LegMode, enabled: boolean) => void }) {
+/** Archiving takes a second click. Nothing is deleted. */
+function SignalMenu({ name, onArchive }: { name: string; onArchive: () => void }) {
+  const [armed, setArmed] = useState(false);
+  const pick = (event: Event) => {
+    if (armed) return onArchive();
+    event.preventDefault();
+    setArmed(true);
+  };
+  return (
+    <DropdownMenu onOpenChange={(open) => !open && setArmed(false)}>
+      <DropdownMenuTrigger asChild>
+        <button type="button" aria-label={`More actions for ${name}`} className="absolute right-1 top-1 inline-flex h-11 w-11 items-center justify-center rounded-xl text-muted-foreground hover:bg-hover hover:text-foreground sm:static"><MoreHorizontal className="h-4 w-4" /></button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-[200px]">
+        <DropdownMenuItem onSelect={pick} className="text-destructive focus:text-destructive"><Archive />{armed ? 'Confirm: turn off and archive' : 'Archive'}</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function SignalCard({ signal, lens, stat, onSwitch, onArchive }: { signal: SignalWithResults; lens: TransactionMode; stat: string; onSwitch: (mode: LegMode, enabled: boolean) => void; onArchive: () => void }) {
   const on = isOn(signal);
   const modes = MODES.filter((m) => signal.legs[m]?.enabled);
   return (
-    <RowCard className="flex flex-wrap items-center gap-x-7 gap-y-3 px-[18px] py-3">
+    <RowCard className="relative flex flex-wrap items-center gap-x-7 gap-y-3 px-[18px] py-3">
       <div className="flex min-w-0 flex-[1_1_340px] flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 max-sm:pr-9">
           <h3 className={cn('text-[15px] font-semibold', on ? 'text-foreground' : 'text-card-sub')}>{signal.name}</h3>
           {on && <ModeChip mode={modes.length === 2 ? 'both' : modes[0]} />}
           <StatusChip tone="neutral">{on && <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-primary" />}{on ? 'Running' : 'Off'}</StatusChip>
@@ -111,6 +135,7 @@ function SignalCard({ signal, lens, stat, onSwitch }: { signal: SignalWithResult
       <div className="flex flex-col lg:min-w-60" role="group" aria-label={`Where ${signal.name} trades`}>
         {MODES.map((mode) => <LegSwitch key={mode} mode={mode} signal={signal} onSwitch={(enabled) => onSwitch(mode, enabled)} />)}
       </div>
+      <SignalMenu name={signal.name} onArchive={onArchive} />
     </RowCard>
   );
 }
@@ -126,10 +151,10 @@ export function SignalsTab() {
   const [range, setRange] = useState<SignalRange>('mtd');
   const [lens, setLens] = useState<TransactionMode>('all');
   const [adding, setAdding] = useState(false);
-  const { data, error, load, send } = useSample<{ signals: SignalWithResults[] }>(`signals?range=${range}`);
+  const { data, error, load, send } = useSample<{ signals: SignalWithResults[]; archived: ArchivedSignalRow[] }>(`signals?range=${range}`);
   if (error) return <ErrorState title="Signals did not load" message={error} onRetry={load} />;
   if (!data) return <LoadingRows />;
-  const { signals } = data;
+  const { signals, archived } = data;
   const on = signals.filter(isOn).length;
   const shown = signals.filter((s) => lens === 'all' || s.legs[lens]);
   return (
@@ -152,17 +177,18 @@ export function SignalsTab() {
       {adding && (
         <AddForm action="Create signal" note="It starts on paper. A new sample signal shows here but sends no trades." onClose={() => setAdding(false)} onSave={(fields) => send('POST', 'signals', fields, `${fields.name} is on`)}>
           <FormField label="Name" htmlFor="signal-name"><Input id="signal-name" name="name" placeholder="e.g. Morning SPY" /></FormField>
-          <FormField label="Looks for" htmlFor="signal-style"><select id="signal-style" name="style" className={selectClass}>{SIGNAL_STYLES.map((s) => <option key={s}>{s}</option>)}</select></FormField>
+          <FormField label="Looks for" htmlFor="signal-style"><ChoiceList id="signal-style" name="style" choices={STYLE_CHOICES} /></FormField>
           <FormField label="Symbols" htmlFor="signal-symbols"><Input id="signal-symbols" name="symbols" placeholder="SPY QQQ" /></FormField>
         </AddForm>
       )}
       {shown.length === 0 ? <EmptyState icon={<Activity className="h-8 w-8" />} title="No signals here" body="Pick All to see every signal." /> : (
         <div className="space-y-1.5">
           {shown.map((s) => (
-            <SignalCard key={s.id} signal={s} lens={lens} stat={RANGES.find((r) => r.value === range)!.stat} onSwitch={(mode, enabled) => void send('PATCH', `signals/${s.id}`, { mode, enabled }, `${s.name} ${mode} ${enabled ? 'on' : 'off'}`)} />
+            <SignalCard key={s.id} signal={s} lens={lens} stat={RANGES.find((r) => r.value === range)!.stat} onSwitch={(mode, enabled) => void send('PATCH', `signals/${s.id}`, { mode, enabled }, `${s.name} ${mode} ${enabled ? 'on' : 'off'}`)} onArchive={() => void send('POST', `signals/${s.id}/archive`, undefined, `${s.name} archived`)} />
           ))}
         </div>
       )}
+      <ArchivedSignals signals={archived} lens={lens} onRestore={(s) => send('POST', `signals/${s.id}/restore`, undefined, `${s.name} is back, switched off`)} />
     </section>
   );
 }

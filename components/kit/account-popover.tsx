@@ -18,8 +18,8 @@ export function allAccountsGradient(accountNumbers: string[]): string {
 }
 
 const PANEL = {
-  right: 'fixed left-3 top-16 z-[100] w-64 rounded-2xl bg-popover p-1.5 shadow-xl shadow-black/40 max-h-[calc(100vh-5rem)] overflow-y-auto',
-  up: 'fixed above-mobile-nav left-0 right-0 z-[100] bg-popover rounded-t-[22px] p-1.5 max-h-[70vh] overflow-y-auto',
+  right: 'fixed left-3 top-16 z-[100] w-64 rounded-2xl menu-surface p-1.5 max-h-[calc(100vh-5rem)] overflow-y-auto',
+  up: 'fixed above-mobile-nav left-0 right-0 z-[100] menu-surface rounded-t-[22px] p-1.5 max-h-[70vh] overflow-y-auto',
 };
 
 function AccountRow(props: { color: string; title: React.ReactNode; value: number | null; tag?: string; active: boolean; onPick: () => void }) {

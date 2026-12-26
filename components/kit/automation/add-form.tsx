@@ -1,10 +1,29 @@
 'use client';
 
 import { useState, type FormEvent, type ReactNode } from 'react';
+import type { LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
-export const selectClass = 'h-10 w-full rounded-xl bg-input px-3 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/50';
+export interface Choice {
+  value: string;
+  label: string;
+  hint: string;
+  icon: LucideIcon;
+}
+
+/** A dropdown list for a form. Its value is sent with the form under `name`. */
+export function ChoiceList({ id, name, choices, value, onChange }: { id: string; name: string; choices: Choice[]; value?: string; onChange?: (value: string) => void }) {
+  return (
+    <Select name={name} value={value} defaultValue={value ? undefined : choices[0].value} onValueChange={onChange}>
+      <SelectTrigger id={id}><SelectValue /></SelectTrigger>
+      <SelectContent>
+        {choices.map(({ value: v, label, hint, icon: Icon }) => <SelectItem key={v} value={v} hint={hint} icon={<Icon />}>{label}</SelectItem>)}
+      </SelectContent>
+    </Select>
+  );
+}
 
 export function FormField({ label, htmlFor, children }: { label: string; htmlFor: string; children: ReactNode }) {
   return <div className="space-y-1.5"><Label htmlFor={htmlFor} className="text-xs">{label}</Label>{children}</div>;

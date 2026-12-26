@@ -1,8 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { ArrowRight, ChevronDown, Dog, Plus, ShieldCheck, Trash2, X } from 'lucide-react';
-import { AddForm, FormField, selectClass } from '@/components/kit/automation/add-form';
+import { ArrowRight, CalendarX, ChevronDown, Dog, Gauge, Hourglass, Layers, MoveHorizontal, Plus, ShieldCheck, Sunrise, Target, Timer, Trash2, TrendingDown, X, type LucideIcon } from 'lucide-react';
+import { AddForm, ChoiceList, FormField } from '@/components/kit/automation/add-form';
 import { MoodGauge } from '@/components/kit/automation/mood-gauge';
 import { useSample } from '@/components/kit/automation/use-sample';
 import { EmptyState, ErrorState, GroupLabel, LoadingRows, ModeChip, RowCard, RowSwitch, ScopeChip, SectionHeader, StatusChip, countLabel } from '@/components/strategies/section-ui';
@@ -15,6 +15,11 @@ const COPY = {
   watchdog: { title: 'Watchdog', description: 'Watches open positions and steps in before a loss grows.', history: 'History', empty: 'No rules yet', icon: Dog },
   checks: { title: 'Entry checks', description: 'Reads the market before each entry and says what it would do.', history: 'Advice history', empty: 'No checks yet', icon: ShieldCheck },
 } as const;
+
+const KIND_ICONS: Record<string, LucideIcon> = {
+  stop: TrendingDown, target: Target, time: Timer, daily: CalendarX, order: Hourglass,
+  spread: MoveHorizontal, opening: Sunrise, trades: Layers, mood: Gauge,
+};
 
 const when = (iso: string) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' });
 
@@ -86,9 +91,7 @@ function NewRule({ area, onSave, onClose }: { area: RuleArea; onSave: (fields: R
   return (
     <AddForm action="Create rule" note={kinds[kind].about} onSave={onSave} onClose={onClose}>
       <FormField label="Type" htmlFor="rule-kind">
-        <select id="rule-kind" name="kind" value={kind} onChange={(e) => setKind(e.target.value)} className={selectClass}>
-          {Object.entries(kinds).map(([id, k]) => <option key={id} value={id}>{k.label}</option>)}
-        </select>
+        <ChoiceList id="rule-kind" name="kind" value={kind} onChange={setKind} choices={Object.entries(kinds).map(([id, k]) => ({ value: id, label: k.label, hint: k.about, icon: KIND_ICONS[id] }))} />
       </FormField>
       <FormField label="Name" htmlFor="rule-name"><Input id="rule-name" name="name" placeholder="e.g. My first rule" /></FormField>
       <FormField label={`Limit (${kinds[kind].unit})`} htmlFor="rule-value"><Input key={kind} id="rule-value" name="value" type="number" min="1" defaultValue={kinds[kind].start} /></FormField>

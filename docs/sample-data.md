@@ -17,6 +17,7 @@ nothing is sent anywhere.
 | `market-dates.ts` | Options expirations, Treasury auctions, Fed speakers, conferences and holidays, each at its usual time of year, with a line on why it matters |
 | `flow.ts` | The Flow page: general desk lines, plus trades and moves taken from the sample prices |
 | `signals.ts` | The signals in Flow and Automation. Each sample trade gets an entry and an exit signal, and every day has a few skipped ones and one rejected order |
+| `archived-signals.ts` | Retired signals, the reason for each, and archive and restore |
 | `signal-audit.ts` | The steps in a signal's audit log, with made-up names and data |
 | `rules.ts` | The Entry checks and Watchdog rules, their histories and the market mood gauge |
 | `automation-api.ts` | Saves changes to channels, signals and rules |
@@ -45,7 +46,9 @@ nothing is sent anywhere.
 - The Trade page opens on SPY with six symbols to click (`TRADE_PAGE` in `seed.ts`).
   Any other symbol of up to six letters gets its own made-up price, chart and
   options (`listingOf` in `market.ts`).
-- Five trading strategies, two channels, three signals and ten rules. They fill
+- Five trading strategies, three channels (one with no
+  webhook URL), three signals, five retired
+  signals and ten rules. They fill
   the Automation page and place no trades.
 
 ## The rules

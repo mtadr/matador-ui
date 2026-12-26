@@ -1938,7 +1938,7 @@ export function UnifiedDashboard({ transactions, liquidity, transactionMode, onT
                                   </button>
 
                                   {showColorPicker && (
-                                    <div className="absolute top-full left-0 mt-1 p-3 bg-popover rounded-xl shadow-2xl z-[9999] max-h-[300px] overflow-y-auto">
+                                    <div className="absolute top-full left-0 mt-1 p-3 menu-surface rounded-xl z-[9999] max-h-[300px] overflow-y-auto">
                                       {highlightColors.map((colorGroup) => (
                                         <div key={colorGroup.name} className="mb-3 last:mb-0">
                                           <div className="text-micro uppercase tracking-wider text-card-sub mb-1.5">{colorGroup.name}</div>

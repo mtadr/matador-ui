@@ -155,6 +155,7 @@ function ChannelForm({ channel, channels, strategies, accounts, accountColor, on
   const code = channel?.code ?? null
   const [name, setName] = useState(channel?.name ?? "")
   const [account, setAccount] = useState(channel?.account_number ?? accounts[0]?.account_number ?? "")
+  const [webhookOn, setWebhookOn] = useState(channel?.webhook_enabled ?? false)
   const [allowLive, setAllowLive] = useState(channel?.allow_live === true)
   const [picked, setPicked] = useState<Set<number>>(
     () => new Set(strategies.filter((s) => code && (s.channel_match ?? []).includes(code)).map((s) => s.id))
@@ -196,7 +197,7 @@ function ChannelForm({ channel, channels, strategies, accounts, accountColor, on
       return
     }
     setSaving(true)
-    const ok = await onSave({ code: code ?? undefined, name: name.trim(), account_number: account, allow_live: allowLive, strategy_ids: [...picked] })
+    const ok = await onSave({ code: code ?? undefined, name: name.trim(), account_number: account, allow_live: allowLive, webhook_enabled: webhookOn, strategy_ids: [...picked] })
     setSaving(false)
     if (ok) onOpenChange(false)
   }
@@ -206,7 +207,7 @@ function ChannelForm({ channel, channels, strategies, accounts, accountColor, on
       <div className="space-y-1 px-7 pb-2 pt-6">
         <SheetTitle className="text-xl font-bold">{channel ? "Edit channel" : "New channel"}</SheetTitle>
         <SheetDescription className="text-[12.5px]">
-          {channel ? `Webhook · created ${new Date(channel.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}` : "Gets its own sample webhook URL."}
+          {channel ? `Created ${new Date(channel.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}` : "Picks which strategies trade its signals."}
         </SheetDescription>
       </div>
 
@@ -223,7 +224,26 @@ function ChannelForm({ channel, channels, strategies, accounts, accountColor, on
           {showValidation && !name.trim() && <p className="text-xs text-destructive">Name is required</p>}
         </Field>
 
-        {channel && <WebhookField channel={channel} onRotate={onRotate} onCopy={onCopy} />}
+        <Field label="Webhook">
+          <div>
+            <SegmentedToggle
+              ariaLabel="Webhook URL"
+              options={[
+                { value: "off", label: "No URL", tone: "neutral" },
+                { value: "on", label: "Has a URL", tone: "green" },
+              ]}
+              value={webhookOn ? "on" : "off"}
+              onChange={(v) => setWebhookOn(v === "on")}
+            />
+          </div>
+          <p className="text-xs text-card-sub">
+            {!webhookOn
+              ? "Nothing outside can post to it. It takes only signals and orders from inside."
+              : channel?.webhook_enabled ? "An outside alert can post signals to it." : "Save to get the URL. An outside alert can then post signals to it."}
+          </p>
+        </Field>
+
+        {channel?.webhook_enabled && webhookOn && <WebhookField channel={channel} onRotate={onRotate} onCopy={onCopy} />}
 
         <Field label="Default account" hint="Used when a strategy names no account.">
           <Select value={account} onValueChange={setAccount}>

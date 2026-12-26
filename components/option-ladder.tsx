@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronDown, ChevronUp, ChevronsDownUp, ChevronsUpDown, Crosshair, Layers } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { isAbortError, useAbortableFetch } from "@/hooks/useAbortableFetch";
@@ -344,29 +345,28 @@ export function OptionLadder({
           const further = data.expirations.slice(INLINE_EXPIRATION_COUNT);
           const selectedFurther = further.some((exp) => exp.date === data.expiration);
           return (
-            <select
-              aria-label="Further expirations"
-              title="Monthlies and LEAPS further out"
-              value={selectedFurther ? data.expiration : ""}
-              onChange={(e) => {
-                e.stopPropagation();
-                if (e.target.value) setExpiration(e.target.value);
-              }}
-              onClick={(e) => e.stopPropagation()}
-              className={cn(
-                "rounded-lg px-2 py-1 font-mono text-meta transition-colors appearance-none cursor-pointer",
-                selectedFurther
-                  ? "bg-[rgba(62,215,140,0.14)] text-primary"
-                  : "bg-chip text-muted-foreground hover:text-foreground",
-              )}
-            >
-              <option value="">{selectedFurther ? data.expiration : "More…"}</option>
-              {further.map((exp) => (
-                <option key={exp.date} value={exp.date}>
-                  {exp.date} · {dteLabel(exp.dte)}
-                </option>
-              ))}
-            </select>
+            <Select value={selectedFurther ? data.expiration : ""} onValueChange={setExpiration}>
+              <SelectTrigger
+                aria-label="Further expirations"
+                title="Monthlies and LEAPS further out"
+                onClick={(e) => e.stopPropagation()}
+                className={cn(
+                  "h-auto w-auto gap-1 rounded-lg px-2.5 py-1 font-mono text-meta transition-colors",
+                  selectedFurther
+                    ? "bg-[rgba(62,215,140,0.14)] text-primary"
+                    : "bg-chip text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <SelectValue placeholder="More…" />
+              </SelectTrigger>
+              <SelectContent align="start" onClick={(e) => e.stopPropagation()}>
+                {further.map((exp) => (
+                  <SelectItem key={exp.date} value={exp.date} className="font-mono text-xs">
+                    {exp.date} · {dteLabel(exp.dte)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           );
         })()}
         <span className="ml-auto flex items-center gap-2 font-mono text-meta text-muted-foreground">

@@ -93,7 +93,7 @@ export function ChannelsSection() {
       return false;
     }
     flash(result.value.code);
-    toast.success(input.code ? 'Channel saved' : 'Channel created — copy its URL into your alert');
+    toast.success(input.code ? 'Channel saved' : input.webhook_enabled ? 'Channel created — copy its URL into your alert' : 'Channel created, with no webhook URL');
     return true;
   };
 
@@ -138,12 +138,12 @@ export function ChannelsSection() {
         </div>
       )}
 
-      <section className="space-y-2" aria-label="Webhook channels">
-        <GroupLabel hint="Sample URLs. The kit has no server, so nothing can post to them">Webhooks</GroupLabel>
+      <section className="space-y-2" aria-label="Signal channels">
+        <GroupLabel hint="Sample URLs. The kit has no server, so nothing can post to them">Signal channels</GroupLabel>
         {webhooks.length === 0 ? (
           <EmptyState
             title="No channels yet"
-            body="A channel gives you a webhook URL and decides which strategies trade its signals."
+            body="A channel decides which strategies trade its signals. Give it a webhook URL if an outside alert posts to it."
             action={<Button size="sm" variant="secondary" onClick={() => openSheet(null)}><Plus />New channel</Button>}
           />
         ) : (

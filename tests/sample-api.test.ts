@@ -330,6 +330,26 @@ test('the latest day shows each kind of trade, a market close and a rejected ord
   }
 });
 
+test('a retired signal says why, and can be restored and archived again', async () => {
+  const book = new Book();
+  const read = async () => (await call(book, 'GET', 'signals?range=mtd')).body;
+  const before = await read();
+  assert.ok(before.archived.length >= 4);
+  assert.ok(before.archived.every((s: { reason: { label: string; detail: string } }) => s.reason.label && s.reason.detail));
+  for (const kind of ['newer', 'forward']) assert.ok(before.archived.some((s: { reason: { kind: string } }) => s.reason.kind === kind));
+  const { id } = before.archived[0];
+  assert.equal((await call(book, 'POST', `signals/${id}/restore`)).status, 200);
+  assert.notEqual((await call(book, 'POST', `signals/${id}/restore`)).status, 200);
+  const after = await read();
+  assert.equal(after.archived.length, before.archived.length - 1);
+  const back = after.signals.find((s: { id: number }) => s.id === id);
+  assert.ok(Object.values(back.legs as Record<string, { enabled: boolean }>).every((leg) => !leg.enabled));
+  for (const archive of [id, 1]) assert.equal((await call(book, 'POST', `signals/${archive}/archive`)).status, 200);
+  const last = await read();
+  assert.deepEqual([last.signals.length, last.archived.length], [before.signals.length - 1, before.archived.length + 1]);
+  assert.deepEqual(last.archived.find((s: { id: number }) => s.id === id).record, before.archived[0].record);
+});
+
 test('the Automation page can add, switch and delete', async () => {
   const book = new Book();
   assert.equal((await call(book, 'POST', 'signals', { name: 'Mine', symbols: 'spy qqq', style: 'Trend' })).status, 200);
@@ -354,11 +374,14 @@ test('the Automation page can add, switch and delete', async () => {
 test('a channel can be added, edited and given strategies', async () => {
   const book = new Book();
   const strategy = book.strategies[0].id;
-  const made = await call(book, 'POST', 'channels', { name: 'My alerts', account_number: MAIN, strategy_ids: [strategy] });
+  const made = await call(book, 'POST', 'channels', { name: 'My alerts', account_number: MAIN, strategy_ids: [strategy], webhook_enabled: true });
   assert.equal(made.body.channel.code, 'demo-my-alerts');
   assert.ok(book.strategies[0].channel_match?.includes('demo-my-alerts'));
   const turned = await call(book, 'PATCH', 'channels/demo-my-alerts', { rotate_secret: true });
   assert.notEqual(turned.body.channel.webhook_secret, made.body.channel.webhook_secret);
+  const unlinked = await call(book, 'PATCH', 'channels/demo-my-alerts', { webhook_enabled: false });
+  assert.deepEqual([unlinked.body.channel.webhook_enabled, unlinked.body.channel.webhook_secret], [false, null]);
+  assert.equal((await call(book, 'POST', 'channels', { name: 'Quiet', account_number: MAIN })).body.channel.webhook_enabled, false);
   await call(book, 'PATCH', 'channels/demo-my-alerts', { toggle_active: true });
   const { channels } = (await call(book, 'GET', 'channels')).body;
   assert.equal(channels.find((c: { code: string }) => c.code === 'demo-my-alerts').is_active, false);

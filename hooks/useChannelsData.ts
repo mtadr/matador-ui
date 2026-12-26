@@ -12,6 +12,8 @@ export interface ChannelRow {
   allow_live: boolean;
   /** Signals are spoken out loud; false = shown and notified, never spoken. */
   announce: boolean;
+  /** False: the channel has no URL, so nothing outside can post to it. */
+  webhook_enabled?: boolean;
   webhook_secret: string | null;
   has_webhook_secret: boolean;
   webhook_secret_rotated_at: string | null;
@@ -40,6 +42,7 @@ export interface ChannelSaveInput {
   name: string;
   account_number: string;
   allow_live: boolean;
+  webhook_enabled: boolean;
   strategy_ids: number[];
 }
 

@@ -2,6 +2,7 @@
 import { BookError, type Book } from '@/lib/kit/book';
 import { RULE_KINDS, rulesView, type RuleArea, type SampleRule } from '@/lib/kit/rules';
 import { SIGNAL_RANGES, SIGNAL_STYLES, signalResults, type LegMode, type SignalRange } from '@/lib/kit/signals';
+import { archivedSignals } from '@/lib/kit/archived-signals';
 import { LISTINGS } from '@/lib/kit/market';
 import { hash01, seedOf } from '@/lib/kit/random';
 
@@ -15,6 +16,8 @@ export interface SampleChannel {
   is_active: boolean;
   allow_live: boolean;
   announce: boolean;
+  /** False: it has no URL, so nothing outside can post to it. */
+  webhook_enabled: boolean;
   /** Goes up when the key changes; the key is worked out from it. */
   keyVersion: number;
   created_at: string;
@@ -25,7 +28,7 @@ const sampleKey = (c: SampleChannel): string => `demo-${Math.floor(hash01(seedOf
 
 export const channelFields = (c: SampleChannel) => {
   const { keyVersion: _version, ...row } = c;
-  return { ...row, webhook_secret: sampleKey(c), has_webhook_secret: true, webhook_secret_rotated_at: null };
+  return { ...row, webhook_secret: c.webhook_enabled ? sampleKey(c) : null, has_webhook_secret: true, webhook_secret_rotated_at: null };
 };
 
 const nameFrom = (body: Body): string => {
@@ -56,7 +59,7 @@ export function saveChannel(book: Book, code: string | undefined, body: Body) {
     const created = `demo-${slug}`;
     const row: SampleChannel = {
       id, code: book.channels.some((c) => c.code === created) ? `${created}-${id}` : created, name, account_number: book.account(String(body.account_number)).number,
-      is_active: true, allow_live: body.allow_live === true, announce: true, keyVersion: 1, created_at: new Date().toISOString(),
+      is_active: true, allow_live: body.allow_live === true, announce: true, webhook_enabled: body.webhook_enabled === true, keyVersion: 1, created_at: new Date().toISOString(),
     };
     book.channels.push(row);
     feedStrategies(book, row.code, body.strategy_ids);
@@ -65,6 +68,7 @@ export function saveChannel(book: Book, code: string | undefined, body: Body) {
   const row = find(book.channels.find((c) => c.code === code), 'Channel');
   if (body.toggle_active) row.is_active = !row.is_active;
   if (body.rotate_secret) row.keyVersion += 1;
+  if (typeof body.webhook_enabled === 'boolean') row.webhook_enabled = body.webhook_enabled;
   if (typeof body.announce === 'boolean') row.announce = body.announce;
   if (body.name !== undefined) row.name = nameFrom(body);
   if (typeof body.allow_live === 'boolean') row.allow_live = body.allow_live;
@@ -75,7 +79,7 @@ export function saveChannel(book: Book, code: string | undefined, body: Body) {
 
 export function listSignals(book: Book, range: string | null) {
   const picked = SIGNAL_RANGES.includes(range as SignalRange) ? (range as SignalRange) : 'mtd';
-  return { success: true, signals: signalResults(book, picked) };
+  return { success: true, signals: signalResults(book, picked), archived: archivedSignals(book) };
 }
 
 export function createSignal(book: Book, body: Body) {
