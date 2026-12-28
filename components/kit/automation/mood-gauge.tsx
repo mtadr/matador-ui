@@ -30,7 +30,7 @@ export function MoodGauge({ mood }: { mood: NonNullable<RulesView['mood']> }) {
   return (
     <section className="rounded-[18px] bg-panel p-4" aria-labelledby="mood-title">
       <h3 id="mood-title" className="flex items-center gap-2 text-base font-semibold text-foreground"><Wind className="h-4 w-4 text-primary" aria-hidden="true" />Market winds</h3>
-      <p className="text-meta text-muted-foreground">Is the market behind an entry or against it? A made-up reading from the sample prices.</p>
+      <p className="text-meta text-muted-foreground">Is the market behind an entry or against it? A demo reading from the sample prices.</p>
       <div className="mt-4 grid items-center gap-4 md:grid-cols-[260px_1fr]">
         <Dial score={mood.score} />
         <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">

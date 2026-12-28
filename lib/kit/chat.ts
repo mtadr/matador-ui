@@ -112,7 +112,7 @@ function catalystsAnswer(book: Book, ticker: string): ChatAnswer {
 function estimatesAnswer(book: Book, ticker: string): ChatAnswer {
   const eps = earningsOf(book, ticker)?.epsEstimated;
   return {
-    text: typeof eps === 'number' ? `The sample calendar expects earnings of **${money(eps)} a share** from ${ticker}. The number is made up.` : `The sample calendar has no estimate for ${ticker} this week.`,
+    text: typeof eps === 'number' ? `The sample calendar expects earnings of **${money(eps)} a share** from ${ticker}. The number is made for demo.` : `The sample calendar has no estimate for ${ticker} this week.`,
     followUps: [`Catalysts on ${ticker}`, `$${ticker}`],
   };
 }

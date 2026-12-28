@@ -35,7 +35,7 @@ const TERMS = [
   'Nothing here is financial advice.',
   'You can lose money when you trade, and options can lose all of it.',
   'Paper results do not tell you what will happen with real money.',
-  'This is a sample app. Its prices, accounts and trades are made up.',
+  'This is a sample app. Its prices, accounts and trades are made for demo.',
 ];
 
 const CONNECT_MS = 1_400;
@@ -154,7 +154,7 @@ function Connect({ broker, onBack, onDone }: { broker: Broker; onBack: () => voi
           ))}
         </ul>
         <p className="flex items-start gap-2 text-xs text-muted-foreground">
-          <ShieldCheck className="mt-px h-4 w-4 shrink-0" /> Pretend only. The kit contacts no broker and never asks for your password.
+          <ShieldCheck className="mt-px h-4 w-4 shrink-0" /> Demo only. The kit contacts no broker and never asks for your password.
         </p>
       </div>
       <div className="flex gap-3">

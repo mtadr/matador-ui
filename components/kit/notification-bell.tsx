@@ -62,7 +62,7 @@ function Bubble({ direction, onClose }: { direction: 'right' | 'up'; onClose: ()
         <div className="flex items-start gap-3 text-xs leading-relaxed text-muted-foreground">
           <FlaskConical className="mt-0.5 h-4 w-4 shrink-0 text-accent-blue" />
           <p>
-            <strong className="font-semibold text-foreground">Sample data.</strong> Prices, accounts, trades and notes are made up. Changes reset when you reload.
+            <strong className="font-semibold text-foreground">Sample data.</strong> Prices, accounts, trades and notes are made for demo. Changes reset when you reload.
           </p>
         </div>
       </div>

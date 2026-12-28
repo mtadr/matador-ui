@@ -39,7 +39,7 @@ function Research() {
           </h1>
           <DayButtons day={day} days={days} archive={archive} />
         </div>
-        <p className="mt-2 text-muted-foreground">Sample morning briefing. The picks, scores and prices are made up.</p>
+        <p className="mt-2 text-muted-foreground">Sample morning briefing. The picks, scores and prices are made for demo.</p>
       </div>
       <DayChips day={day} days={days} archive={archive} />
       {day <= archive ? <ArchiveLock day={label(day, { month: 'long', day: 'numeric', year: 'numeric' })} />

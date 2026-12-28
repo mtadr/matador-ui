@@ -4,7 +4,7 @@ import { AppRoot } from '@/components/kit/app-root';
 
 export const metadata: Metadata = {
   title: 'Trading UI kit',
-  description: 'Trading screens running on made-up sample data.',
+  description: 'Trading screens running on sample data made for demo.',
 };
 
 export const viewport: Viewport = {

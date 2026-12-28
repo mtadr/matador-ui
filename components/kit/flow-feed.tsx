@@ -77,7 +77,7 @@ export function FlowFeed({ feed, onPreviousDay }: { feed: Feed; onPreviousDay: (
           <FilterPill key={c} active={filter === c} label={CHANNELS[c].label} count={feed.counts[c]} tint={CHANNELS[c].tint} onClick={() => setFilter(c)} />
         ))}
       </div>
-      <p className="px-2 text-xs text-card-sub">Sample headlines: every one is made up.</p>
+      <p className="px-2 text-xs text-card-sub">Sample headlines, written for this demo. None are real news.</p>
       <ul className="max-w-3xl">{shown.map((m) => <MessageRow key={m.id} message={m} showChannel={filter === 'all'} />)}</ul>
       <div className="flex max-w-3xl flex-col items-center gap-3 py-10">
         <Coffee className="h-8 w-8 text-muted-foreground/40" aria-hidden="true" />
