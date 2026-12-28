@@ -1112,14 +1112,14 @@ export function UnifiedDashboard({ transactions, liquidity, transactionMode, onT
 
   const getLabelClasses = (pnl: number) => {
     return pnl >= 0
-      ? "bg-[rgba(62,215,140,0.9)] text-[#0a231a] px-0.5 sm:px-1 @min-[100px]:px-3 py-0.5 @min-[100px]:py-1 rounded-[9px] text-meta sm:text-[12.5px] font-bold font-mono"
-      : "bg-[rgba(244,63,94,0.9)] text-white px-0.5 sm:px-1 @min-[100px]:px-3 py-0.5 @min-[100px]:py-1 rounded-[9px] text-meta sm:text-[12.5px] font-bold font-mono";
+      ? "bg-[rgba(62,215,140,0.9)] text-[#0a231a] px-[3px] sm:px-1 @min-[100px]:px-3 py-px sm:py-0.5 @min-[100px]:py-1 rounded-md sm:rounded-[9px] text-[10.5px] sm:text-[12.5px] font-bold font-mono"
+      : "bg-[rgba(244,63,94,0.9)] text-white px-[3px] sm:px-1 @min-[100px]:px-3 py-px sm:py-0.5 @min-[100px]:py-1 rounded-md sm:rounded-[9px] text-[10.5px] sm:text-[12.5px] font-bold font-mono";
   };
 
   const getWinRateLabelClasses = (pnl: number) => {
     return pnl >= 0
-      ? "bg-[rgba(62,215,140,0.14)] text-primary px-0.5 sm:px-1 @min-[100px]:px-2 py-0.5 rounded-[7px] text-meta font-semibold font-mono"
-      : "bg-[rgba(244,63,94,0.14)] text-destructive px-0.5 sm:px-1 @min-[100px]:px-2 py-0.5 rounded-[7px] text-meta font-semibold font-mono";
+      ? "sm:bg-[rgba(62,215,140,0.14)] text-primary sm:px-1 @min-[100px]:px-2 py-0.5 rounded-[7px] text-[10px] sm:text-meta font-semibold font-mono"
+      : "sm:bg-[rgba(244,63,94,0.14)] text-destructive sm:px-1 @min-[100px]:px-2 py-0.5 rounded-[7px] text-[10px] sm:text-meta font-semibold font-mono";
   };
 
   // Responsive mobile detection
@@ -1442,9 +1442,9 @@ export function UnifiedDashboard({ transactions, liquidity, transactionMode, onT
                     key={index}
                     className={`
                       ${getDayBoxClasses(day)}
-                      ${isMobile ? 'min-h-[68px] p-1 text-xs' : DAY_CELL_WIDE}
+                      ${isMobile ? 'min-h-[72px] p-1.5 text-xs' : DAY_CELL_WIDE}
                       min-w-0 overflow-hidden
-                      rounded-[14px] cursor-pointer transition-colors
+                      rounded-[10px] sm:rounded-[14px] cursor-pointer transition-colors
                       ${day.hasData ? 'hover:bg-hover' : ''}
                       ${isDaySyncing(day) ? 'animate-pulse' : ''}
                     `}
@@ -1465,16 +1465,16 @@ export function UnifiedDashboard({ transactions, liquidity, transactionMode, onT
                         <span className="flex items-center gap-0.5 sm:gap-1">
                           <JournalDot color={journalDays[format(day.date, 'yyyy-MM-dd')]} />
                           {dayHoliday && !isClosedDay && (
-                            <span className="text-[10px] leading-none sm:text-sm sm:leading-none" role="img" aria-label={`${dayHoliday.name}, ${holidayStatus}`}>🏖️</span>
+                            <span className="text-[9px] leading-none sm:text-sm sm:leading-none" role="img" aria-label={`${dayHoliday.name}, ${holidayStatus}`}>🏖️</span>
                           )}
                         </span>
                         {/* Show month abbreviation and day together on the first day of the month */}
                         {format(day.date, 'd') === '1' && day.isCurrentMonth ? (
-                          <span className={`text-xs font-semibold ${isAnchorDay(day.date) ? 'text-accent-purple' : 'text-muted-foreground'}`}>
+                          <span className={`text-[11px] leading-none sm:text-xs font-semibold ${isAnchorDay(day.date) ? 'text-accent-purple' : 'text-muted-foreground'}`}>
                             {format(day.date, 'MMM d').toUpperCase()}
                           </span>
                         ) : (
-                          <span className={`text-xs font-semibold ${isAnchorDay(day.date) ? 'text-accent-purple' : day.isCurrentMonth ? 'text-[#c6ccd4]' : 'text-[#3a3f4d]'}`}>
+                          <span className={`text-[11px] leading-none sm:text-xs font-semibold ${isAnchorDay(day.date) ? 'text-accent-purple' : day.isCurrentMonth ? 'text-[#c6ccd4]' : 'text-[#3a3f4d]'}`}>
                             {format(day.date, 'd')}
                           </span>
                         )}
@@ -1498,7 +1498,7 @@ export function UnifiedDashboard({ transactions, liquidity, transactionMode, onT
                       {day.hasData && (
                         <div className="flex flex-col items-center gap-0.5 @min-[100px]:gap-1">
                           <div className={getLabelClasses(day.pnl ?? 0)}>
-                            {TradingDataService.formatNumber(day.pnl ?? 0)}
+                            {TradingDataService.formatNumber(isMobile ? Math.round(day.pnl ?? 0) : day.pnl ?? 0)}
                           </div>
                           {/* Side by side in a small cell, stacked in a big one. */}
                           <div className="flex flex-wrap items-center justify-center gap-0.5 @min-[100px]:flex-col @min-[100px]:gap-1">
@@ -1509,7 +1509,7 @@ export function UnifiedDashboard({ transactions, liquidity, transactionMode, onT
                             )}
                             {(day.openCount ?? 0) > 0 && (
                               <div
-                                className="bg-[rgba(34,211,238,0.14)] text-accent-cyan px-0.5 sm:px-1 @min-[100px]:px-1.5 py-0.5 rounded-[7px] text-meta font-semibold font-mono"
+                                className="bg-[rgba(34,211,238,0.14)] text-accent-cyan px-[3px] sm:px-1 @min-[100px]:px-1.5 sm:py-0.5 rounded sm:rounded-[7px] text-[10px] sm:text-meta font-semibold font-mono"
                                 title={`${day.openCount} open`}
                               >
                                 {day.openCount}<span className="sr-only @min-[100px]:not-sr-only"> open</span>
