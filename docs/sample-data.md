@@ -55,6 +55,8 @@ chat's channel. The rest resets when you reload.
   call, a put and a spread (`MIXED_DAYS` in `book.ts`). The call always closes at
   the market close, two minutes before the bell. They trade at the sample prices,
   so some win and some lose.
+- Up to five trades for today (`TODAY` in `book.ts`). Each one shows up when it closes,
+  the first at 9:52 am New York time, so reload to see new ones. They never change a past day.
 - Nine journal notes on the recent days, and the trades match them. Older months
   have general ones (`OLDER_NOTES`).
 - Seven open paper trades and one order that waits for its price. Three are on SPY,

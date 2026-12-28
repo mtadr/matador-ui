@@ -1046,18 +1046,7 @@ export function UnifiedDashboard({ transactions, liquidity, transactionMode, onT
     });
   }, [tradingDataSummary, monthTransactions, calendarMonth, capitalTimeline]);
 
-  const anchorDateKey = useMemo(() => {
-    const sessionKey = format(sessionAnchorDate(), 'yyyy-MM-dd');
-    const inMonth = calendarData.filter((d) => d.isCurrentMonth);
-    const sessionCell = inMonth.find((d) => format(d.date, 'yyyy-MM-dd') === sessionKey);
-    if (!sessionCell || sessionCell.hasData) return sessionKey;
-    const latestWithData = inMonth
-      .map((d) => format(d.date, 'yyyy-MM-dd'))
-      .filter((key) => key < sessionKey && inMonth.some((d) => d.hasData && format(d.date, 'yyyy-MM-dd') === key))
-      .sort()
-      .pop();
-    return latestWithData ?? sessionKey;
-  }, [calendarData]);
+  const anchorDateKey = format(sessionAnchorDate(), 'yyyy-MM-dd');
   const isAnchorDay = (date: Date) => format(date, 'yyyy-MM-dd') === anchorDateKey;
   const headerDateKey =
     format(calendarMonth, 'yyyy-MM') === anchorDateKey.slice(0, 7)

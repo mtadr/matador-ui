@@ -6,7 +6,7 @@
 import { channelFields, changeRule, createRule, createSignal, deleteRule, listRules, listSignals, saveChannel, switchSignal } from '@/lib/kit/automation-api';
 import { closedTrades, dayActivity, peakCapital, tradeById } from '@/lib/kit/activity';
 import { Book, BookError, contractOf, spreadOf, type Leg, type Order, type Position } from '@/lib/kit/book';
-import { DAY, MINUTE, addDays, etTime, isTradingDay, sessionToday, todayKey } from '@/lib/kit/clock';
+import { DAY, MINUTE, addDays, etTime, isTradingDay, sessionToday, todayKey, tradingDaysBefore } from '@/lib/kit/clock';
 import { briefingTime, dailyBriefing } from '@/lib/kit/briefing';
 import { earningsCalendar, publishedReports } from '@/lib/kit/events';
 import { flowFeed } from '@/lib/kit/flow';
@@ -232,7 +232,7 @@ const chartBars: Handler = ({ query }) => {
   const since = Number(query.get('since')) * 1000;
   const endDate = query.get('endDate');
   const to = Math.min(Date.now(), endDate ? etTime(endDate, '20:00') - 1 : Infinity);
-  const from = since > 0 ? since : to - (Number(query.get('days')) || 2) * DAY;
+  const from = since > 0 ? since : etTime(tradingDaysBefore(todayKey(to), Math.max(1, Math.ceil(Number(query.get('days')) || 2)))[0], '00:00');
   return { candles: candles(symbol, intervalMinutes(query.get('interval')), from, to), source: 'sample', stale: false, queued: false, queuedSince: null, upstreamDegraded: false };
 };
 

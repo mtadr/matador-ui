@@ -166,6 +166,7 @@ export class Book {
     this.seedMixedDays(days.filter((_, i) => !SCRIPT[i].note).slice(-MIXED_DAYS));
     this.seedSmallAccounts([...older, ...days.filter((_, i) => !SCRIPT[i].note)]);
     this.flipCoins(lastMonth[0].slice(0, 7));
+    this.seedToday(todayKey(now), now);
     this.sortTrades();
     if (openTrades !== 'none') {
       this.seedOpenPositions(days, now, openTrades === 'all');
@@ -523,6 +524,31 @@ export class Book {
     });
   }
 
+  /**
+   * Today's trades, each one from the minute it closes, so the calendar fills
+   * as the day goes on. They come after the coin flips, so a new one never
+   * changes a past day. A month with few winning days leans today toward a
+   * win, and one with many leans it toward a loss, so WIN_RATE still holds.
+   */
+  private seedToday(day: string, now: number): void {
+    if (!isTradingDay(day)) return;
+    const seed = seedOf(`today ${day}`);
+    const totals = new Map<string, number>();
+    for (const r of this.results) if (r.day.slice(0, 7) === day.slice(0, 7)) totals.set(r.day, (totals.get(r.day) ?? 0) + r.pnl);
+    const won = [...totals.values()].filter((pnl) => pnl > 0).length;
+    const [low, high] = WIN_RATE.otherMonths;
+    const odds = won < totals.size * ((low + high) / 2) ? 0.8 : 0.35;
+    TODAY.forEach(({ account, from, to }, i) => {
+      const openAt = etTime(day, from);
+      const closeAt = to === 'bell' ? marketCloseTime(day) : etTime(day, to);
+      if (closeAt > now || closeAt > marketCloseTime(day)) return;
+      const symbol = BIG_MONTH_SYMBOLS[(seed + i) % BIG_MONTH_SYMBOLS.length];
+      const rises = stockPrice(symbol, closeAt) > stockPrice(symbol, openAt);
+      const wins = hash01(seed, i) < odds;
+      this.closedAtMarket(account, [atTheMoney(symbol, rises === wins ? 'call' : 'put', openAt, 10)], openAt, closeAt);
+    });
+  }
+
   private closedAtMarket(account: string, legs: Leg[], openAt: number, closeAt: number): void {
     const { bid, ask } = priceOf(legs, openAt);
     const out = exitPrice(legs, closeAt);
@@ -668,6 +694,16 @@ const shortDated = (symbol: string, kind: OptionKind, ms: number): Leg => atTheM
 
 /** How many of the last trading days get one trade of each kind. */
 const MIXED_DAYS = 12;
+
+/** When today's trades open and close, New York time. */
+const TODAY: Array<{ account: string; from: string; to: string }> = [
+  { account: MAIN, from: '09:36', to: '09:52' },
+  { account: DEV, from: '10:04', to: '10:41' },
+  { account: MAIN, from: '10:47', to: '11:33' },
+  { account: MAIN, from: '12:52', to: '14:06' },
+  { account: DEV, from: '13:20', to: 'bell' },
+];
+
 const MIXED_SPREADS = [['call', 'debit'], ['put', 'credit'], ['put', 'debit'], ['call', 'credit']] as const;
 
 const BIG_MONTH_SYMBOLS = ['SPY', 'NVDA', 'QQQ', 'AAPL', 'TSLA', 'AMD', 'META', 'MSFT'];

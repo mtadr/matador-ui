@@ -149,6 +149,25 @@ test('the total stays between $35k and $150k at every close', () => {
   }
 });
 
+test('today fills up as the day goes on, and never changes a past day', () => {
+  for (const day of ['2026-12-28', '2027-01-04', '2027-03-15', '2027-06-01']) {
+    const at = (time: string) => {
+      const now = etTime(day, time);
+      const rows = new Book(now).transactions;
+      assert.ok(rows.every((t) => Date.parse(t['executed-at']) <= now), `${day} ${time} has a trade from the future`);
+      const fills = rows.map((t) => [t.symbol, t.price, t['executed-at'], t['account-number']].join(' '));
+      return { today: fills.filter((_, i) => rows[i]['transaction-date'] === day), past: new Set(rows.filter((t) => t['transaction-date'] < day && t.action.endsWith('Close')).map((t) => `${t.symbol} ${t.price} ${t['executed-at']}`)) };
+    };
+    const [early, noon, late] = ['08:00', '12:00', '18:00'].map(at);
+    assert.deepEqual([early, noon, late].map((x) => x.today.length), [0, 6, 10]);
+    assert.ok(noon.today.every((fill) => late.today.includes(fill)));
+    assert.deepEqual(noon.past, early.past);
+    assert.deepEqual(late.past, early.past);
+  }
+  const weekend = new Book(etTime('2026-12-26', '12:00')).transactions;
+  assert.equal(weekend.filter((t) => t['transaction-date'] === '2026-12-26').length, 0);
+});
+
 test('the sample book builds, stays modest and adds up on any date', () => {
   for (let i = 0; i < 12; i++) {
     const now = Date.parse('2027-01-01T15:00:00Z') + i * 31.3 * DAY;
